@@ -92,6 +92,15 @@ textarea,input[type=text],input[type=date],input[type=number],select{
 .gcell b{font-family:var(--disp);font-size:17px;display:block;line-height:1}
 .gcell span{font-size:9px;opacity:.7;text-transform:uppercase}
 label.f{display:block;margin-top:10px}
+#topbar{padding:0 18px 10px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.dog{font-family:var(--disp);font-size:13px;padding:6px 14px;border-radius:99px;border:1.5px solid var(--grid);
+  background:var(--white);color:var(--ink2)}
+.dog.on{background:var(--ink);color:var(--white);border-color:var(--ink)}
+.dog.todos.on{background:var(--ring);border-color:var(--ring)}
+#login{padding:0 18px}
+.pessoa{width:100%;text-align:left;background:var(--white);border:1.5px solid var(--ink);border-radius:8px;
+  padding:14px;margin-bottom:9px;font-family:var(--disp);font-size:20px;text-transform:uppercase;
+  display:flex;justify-content:space-between;align-items:center}
 
 #printarea{display:none}
 @media print{
@@ -133,6 +142,7 @@ label.f{display:block;margin-top:10px}
     </div>
   </header>
 
+  <div id="topbar"></div>
   <div id="strip"><div class="striprow" id="striprow"></div></div>
 
   <nav>
@@ -148,9 +158,23 @@ label.f{display:block;margin-top:10px}
 
 <div id="sheet"><div class="sheetbox" id="sheetbox"></div></div>
 <div id="printarea"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 
 <script>
 "use strict";
+
+/* ==========================================================
+   LIGAÇÃO COM O SUPABASE
+   Cole aqui os dados do seu projeto (Settings › API Keys).
+   Com isso preenchido, quem abrir o link já cai direto na
+   tela de login — não precisa configurar nada.
+   A chave publishable/anon é pública de propósito; quem
+   protege os dados são as políticas da tabela.
+   ========================================================== */
+var SB_URL = "https://gvxxhfegpnltvbdtvmuu.supabase.co";   // ex: https://abcdefgh.supabase.co
+var SB_KEY = "sb_publishable__VgarEvJIwbTkpqTKSl2SA_xLO02DsY";   // ex: sb_publishable_xxx  ou  eyJhbGciOi...
+/* ========================================================== */
+
 /* ---------- datas ---------- */
 var DOW=["dom","seg","ter","qua","qui","sex","sáb"];
 var MES=["jan","fev","mar","abr","mai","jun","jul","ago","set","out","nov","dez"];
@@ -166,6 +190,7 @@ function hoje(){return ymd(new Date())}
 
 /* ---------- dados ---------- */
 var TIPOS={escola:{l:"Escola",c:"var(--zone)"},conducao:{l:"Condução",c:"var(--ring)"},
+  fazenda:{l:"Fazenda",c:"#7A8B3C"},forte:{l:"Fortalecimento",c:"#A8552F"},
   livre:{l:"Livre",c:"var(--ink2)"},descanso:{l:"Descanso",c:"var(--rest)"},prova:{l:"Prova",c:"var(--flag)"}};
 var METRICAS={slalom:"Slalom",passarela:"Passarela",rampa:"Rampa",largada:"Largada / 1º salto",
   nana:"Jump nana",forca:"Fortalecimento",conducao:"Condução de pista",mental:"Trabalho mental",outro:"Outro"};
@@ -176,14 +201,79 @@ var ATALHOS=[["Slalom em velocidade","slalom"],["Passarela — distância e velo
 function uid(){return Math.random().toString(36).slice(2,9)}
 function diaVazio(){return {tipo:null,titulo:"",slots:[null,null,null],human:[],nota:""}}
 
-var S={days:{},manual:{},metasSemana:{},metasEvento:{},prova:{},eventos:[
-  {id:uid(),nome:"Campeonato",data:"2026-08-22"},
-  {id:uid(),nome:"Prova de setembro",data:"2026-09-05"},
-  {id:uid(),nome:"Uruguai",data:"2026-10-10"}]};
+/* ---------- conta, sincronia e dados ---------- */
+function ler(k,fb){try{var v=localStorage.getItem(k);return v?JSON.parse(v):fb}catch(e){return fb}}
+function grav(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 
-try{var raw=localStorage.getItem("planoLink");if(raw){var o=JSON.parse(raw);
-  S.days=o.days||{};S.manual=o.manual||{};S.metasSemana=o.metasSemana||{};
-  S.metasEvento=o.metasEvento||{};S.prova=o.prova||{};if(o.eventos&&o.eventos.length)S.eventos=o.eventos;}}catch(e){}
+var cfg=ler("sbcfg",null), sb=null, UID=null, EMAIL=null, MODO="deslogado", estado="", tsync=null;
+if(SB_URL&&SB_KEY)cfg={url:SB_URL,key:SB_KEY};
+function iniciarSB(){if(cfg&&cfg.url&&cfg.key&&window.supabase){
+    try{sb=window.supabase.createClient(cfg.url,cfg.key)}catch(e){sb=null}}}
+iniciarSB();
+
+function dadosVazio(){return {days:{},manual:{},metasSemana:{},prova:{},txt:{}}}
+function docVazio(){return {caes:[],caoAtual:null,eventos:[],dados:{}}}
+var DOC=docVazio(), P=DOC, S=dadosVazio();
+
+function keyLocal(){return "planoAgility."+(UID||"local")}
+function salvarLocal(){grav(keyLocal(),{doc:DOC,updated_at:new Date().toISOString()})}
+function marcar(){P=DOC;salvarLocal();
+  if(MODO==="online"){estado="salvando";pintaEstado();clearTimeout(tsync);tsync=setTimeout(empurrar,1200)}
+  else{estado="neste aparelho";pintaEstado()}}
+function salvar(){marcar()}
+function salvarP(){marcar()}
+function salvarCao(){marcar()}
+function dadosCao(cid){if(!DOC.dados[cid])DOC.dados[cid]=dadosVazio();return DOC.dados[cid]}
+function caoById(id){for(var i=0;i<DOC.caes.length;i++)if(DOC.caes[i].id===id)return DOC.caes[i];return null}
+function nomeCao(id){var c=caoById(id);return c?c.nome:"—"}
+function perfilAtual(){return EMAIL?{nome:EMAIL}:null}
+function trocarCao(cid){DOC.caoAtual=cid;marcar();S=dadosCao(cid)}
+
+function aplicarDoc(doc){DOC=doc&&typeof doc==="object"?doc:docVazio();
+  if(!DOC.caes)DOC.caes=[];if(!DOC.dados)DOC.dados={};if(!DOC.eventos)DOC.eventos=[];
+  if(!DOC.caes.length){var c={id:uid(),nome:"Meu cão"};DOC.caes=[c];DOC.caoAtual=c.id}
+  if(!DOC.caoAtual||!caoById(DOC.caoAtual))DOC.caoAtual=DOC.caes[0].id;
+  P=DOC;S=dadosCao(DOC.caoAtual)}
+
+function pintaEstado(){var el=document.getElementById("estado");
+  if(el)el.textContent=MODO==="online"?(estado||"sincronizado"):(estado||"neste aparelho")}
+
+function empurrar(){if(MODO!=="online"||!sb||!UID){return}
+  sb.from("planos").upsert({user_id:UID,doc:DOC,updated_at:new Date().toISOString()}).then(function(r){
+    estado=r&&r.error?"sem conexão":"sincronizado";pintaEstado()})}
+
+/* dados da versão anterior, guardados só neste aparelho */
+function migrarAntigo(){var app=ler("planoLink.app",null);
+  if(app&&app.perfis&&app.perfis.length){var pid=app.atual||app.perfis[0].id,pp=ler("planoLink.perfil."+pid,null);
+    if(pp){var doc={caes:pp.caes||[],caoAtual:pp.caoAtual,eventos:pp.eventos||[],dados:{}};
+      for(var i=0;i<doc.caes.length;i++){var cid=doc.caes[i].id;
+        doc.dados[cid]=ler("planoLink.dados."+pid+"."+cid,null)||dadosVazio()}
+      return doc}}
+  var velho=ler("planoLink",null);
+  if(velho&&velho.days){var c={id:uid(),nome:"Link"};var d2={};d2[c.id]={days:velho.days||{},manual:velho.manual||{},
+    metasSemana:velho.metasSemana||{},prova:velho.prova||{},txt:velho.txt||{}};
+    return {caes:[c],caoAtual:c.id,eventos:velho.eventos||[],dados:d2}}
+  return null}
+
+function entrarComSessao(sess){UID=sess.user.id;EMAIL=sess.user.email;MODO="online";estado="carregando";
+  var loc=ler(keyLocal(),null);
+  sb.from("planos").select("doc,updated_at").eq("user_id",UID).maybeSingle().then(function(r){
+    if(r.error){aplicarDoc(loc?loc.doc:migrarAntigo());estado="sem conexão"}
+    else if(r.data&&(!loc||String(r.data.updated_at)>String(loc.updated_at))){
+      aplicarDoc(r.data.doc);salvarLocal();estado="sincronizado"}
+    else{aplicarDoc(loc?loc.doc:migrarAntigo());salvarLocal();estado="sincronizado";empurrar()}
+    aba="dia";sel=hoje();semana=startOfWeek(sel);modoTodos=false;render()})}
+
+function entrarOffline(){UID=null;EMAIL=null;MODO="local";
+  var loc=ler(keyLocal(),null);aplicarDoc(loc?loc.doc:migrarAntigo());
+  estado="neste aparelho";aba="dia";render()}
+
+function sair(){var fim=function(){UID=null;EMAIL=null;MODO="deslogado";DOC=docVazio();P=DOC;S=dadosVazio();render()};
+  if(sb)sb.auth.signOut().then(fim,fim);else fim()}
+
+/* sessão já aberta? */
+if(sb)sb.auth.getSession().then(function(r){
+  if(r&&r.data&&r.data.session)entrarComSessao(r.data.session);else render()},function(){render()});
 function salvar(){try{localStorage.setItem("planoLink",JSON.stringify(S))}catch(e){alert("Não consegui salvar neste navegador.")}}
 
 var aba="dia", sel=hoje(), semana=startOfWeek(hoje()), fimStrip=addDays(startOfWeek(hoje()),69), pdSel=null;
@@ -191,12 +281,12 @@ var aba="dia", sel=hoje(), semana=startOfWeek(hoje()), fimStrip=addDays(startOfW
 function dia(d){var b=diaVazio(),x=S.days[d]||{};for(var k in x)b[k]=x[k];
   if(!b.slots)b.slots=[null,null,null];if(!b.human)b.human=[];return b}
 function setDia(d,patch){var c=dia(d);for(var k in patch)c[k]=patch[k];S.days[d]=c;salvar()}
-function eventosOrd(){return S.eventos.slice().sort(function(a,b){return a.data<b.data?-1:1})}
+function eventosOrd(){return P.eventos.slice().sort(function(a,b){return a.data<b.data?-1:1})}
 function evFim(ev){return ev.dataFim&&ev.dataFim>=ev.data?ev.dataFim:ev.data}
 function evDias(ev){return datasEntre(ev.data,evFim(ev))}
 function proxima(){var e=eventosOrd();for(var i=0;i<e.length;i++)if(diffDays(hoje(),evFim(e[i]))>=0)return e[i];return null}
 function eventoEm(d){var e=eventosOrd();for(var i=0;i<e.length;i++)if(d>=e[i].data&&d<=evFim(e[i]))return e[i];return null}
-function evById(id){var e=S.eventos;for(var i=0;i<e.length;i++)if(e[i].id===id)return e[i];return null}
+function evById(id){var e=P.eventos;for(var i=0;i<e.length;i++)if(e[i].id===id)return e[i];return null}
 function ciclo(ev){var e=eventosOrd(),i=-1;for(var k=0;k<e.length;k++)if(e[k].id===ev.id)i=k;
   return {ini:i>0?addDays(evFim(e[i-1]),1):addDays(ev.data,-27),fim:ev.data}}
 function pdKey(id,d){return id+"|"+d}
@@ -212,10 +302,51 @@ function esc(t){return String(t==null?"":t).replace(/[&<>"']/g,function(c){
   return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 
 /* ---------- render ---------- */
-function render(){renderHeader();renderStrip();renderMain();
+var modoTodos=false;
+
+function render(){
+  if(MODO==="deslogado"){renderLogin();return}
+  document.querySelector("header").style.display="";
+  document.getElementById("strip").style.display="";
+  document.querySelector("nav").style.display="";
+  renderHeader();renderTop();renderStrip();renderMain();
   document.getElementById("btnHoje").style.display=sel===hoje()?"none":"block";
   var t=document.querySelectorAll(".tab[data-tab]");
   for(var i=0;i<t.length;i++)t[i].className="tab"+(t[i].dataset.tab===aba?" on":"")}
+
+function renderLogin(){
+  document.querySelector("header").style.display="none";
+  document.getElementById("strip").style.display="none";
+  document.querySelector("nav").style.display="none";
+  document.getElementById("topbar").innerHTML="";
+  var h='<div style="padding:26px 0 16px"><p class="tiny mono" style="margin:0">Plano de treino · Agility</p>'+
+    '<h1 style="margin-top:4px">Entrar</h1></div>';
+  if(!sb){
+    h+='<div class="card"><div class="disp" style="font-size:20px;line-height:1">Falta ligar o servidor</div>'+
+      '<p style="font-size:13px;color:var(--ink2);margin:8px 0 12px">Cole aqui os dois dados do seu projeto no Supabase (Project Settings › API). Ficam guardados neste aparelho.</p>'+
+      '<label class="f"><span class="tiny mono">Project URL</span><input type="text" id="sbUrl" value="'+esc(cfg?cfg.url:"")+'" placeholder="https://xxxx.supabase.co"></label>'+
+      '<label class="f"><span class="tiny mono">Anon public key</span><input type="text" id="sbKey" value="'+esc(cfg?cfg.key:"")+'" placeholder="eyJhbGciOi..."></label>'+
+      '<button class="btn solid" id="okCfg" style="margin-top:14px">Salvar e continuar</button></div>'+
+      '<button class="btn" id="offline">Usar só neste aparelho, sem conta</button>';
+    document.getElementById("main").innerHTML=h;return}
+  h+='<div class="card">'+
+    '<label class="f"><span class="tiny mono">E-mail</span><input type="text" id="loginMail" placeholder="voce@email.com"></label>'+
+    '<label class="f"><span class="tiny mono">Senha</span><input type="password" id="loginSenha" placeholder="mínimo 6 caracteres"></label>'+
+    '<button class="btn solid" id="okLogin" style="margin-top:14px">Entrar</button>'+
+    '<button class="btn line" id="okCriar" style="border-style:solid;margin-bottom:0">Criar conta</button>'+
+    '<p id="loginMsg" style="font-size:13px;color:var(--flag);margin:10px 0 0"></p></div>'+
+    '<p style="font-size:12px;color:var(--ink2)">Cada pessoa tem sua conta, seus cães e seu histórico. Entrando com a mesma conta no celular e no computador, os dois ficam iguais.</p>'+
+    '<button class="btn" id="offline">Usar só neste aparelho, sem conta</button>'+
+    (SB_URL&&SB_KEY?"":'<button class="btn" id="trocarCfg" style="border:none;color:var(--ink2)">Trocar o servidor</button>');
+  document.getElementById("main").innerHTML=h}
+
+function renderTop(){var h="",p=perfilAtual();
+  for(var i=0;i<P.caes.length;i++){var c=P.caes[i];
+    h+='<button class="dog'+(!modoTodos&&P.caoAtual===c.id?" on":"")+'" data-cao="'+c.id+'">'+esc(c.nome)+'</button>'}
+  if(P.caes.length>1)h+='<button class="dog todos'+(modoTodos?" on":"")+'" data-todos="1">Os dois</button>';
+  h+='<button class="dog" data-sheet="cao">+</button>';
+  h+='<span class="mono tiny" id="estado" style="margin-left:auto"></span>';
+  document.getElementById("topbar").innerHTML=h;pintaEstado()}
 
 function renderHeader(){var p=proxima();
   document.getElementById("hTitulo").textContent=p?p.nome:"Sem prova marcada";
@@ -255,11 +386,37 @@ function barra(nome,feito,alvo,auto,tag,acts){
     acts.del+'</div></div>'}
 
 function renderMain(){var m=document.getElementById("main");
-  if(aba==="dia")m.innerHTML=viewDia();
+  if(aba==="dia")m.innerHTML=modoTodos?viewTodos():viewDia();
   else if(aba==="semana")m.innerHTML=viewSemana();
   else if(aba==="provas")m.innerHTML=viewProvas();
   else if(aba==="provadia")m.innerHTML=viewProvaDia();
   else m.innerHTML=viewMais()}
+
+function viewTodos(){var ev=eventoEm(sel);
+  var h='<div class="card" style="border-color:'+(ev?"var(--flag)":"var(--ink)")+'">'+
+    '<p class="tiny mono" style="margin:0">'+DOW[dowOf(sel)]+' · '+rot(sel)+'</p>'+
+    '<div class="disp" style="font-size:26px;line-height:1;margin-top:4px">O dia dos '+P.caes.length+' cães</div>'+
+    (ev?'<p class="disp" style="color:var(--flag);font-size:14px;margin:6px 0 0">★ '+esc(ev.nome)+'</p>':"")+'</div>';
+  for(var i=0;i<P.caes.length;i++){var c=P.caes[i],dd=dadosCao(c.id),d=dd.days[sel]||diaVazio();
+    var slots=d.slots||[null,null,null],hum=d.human||[];
+    var ch=0,fe=0;for(var j=0;j<slots.length;j++)if(slots[j]){ch++;if(slots[j].done)fe++}
+    h+='<div class="card" style="border-color:var(--grid);padding:14px">'+
+      '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px">'+
+      '<div><div class="disp" style="font-size:22px;line-height:1">'+esc(c.nome)+'</div>'+
+      '<p class="tiny mono" style="margin:4px 0 0">'+(d.titulo?esc(d.titulo)+" · ":"")+(d.tipo?TIPOS[d.tipo].l:"sem tipo")+'</p></div>'+
+      '<span class="mono tiny" style="color:'+(ch&&fe===ch?"var(--ring)":"var(--ink2)")+'">'+fe+'/'+(ch||3)+'</span></div>'+
+      '<div style="margin-top:10px">';
+    if(!ch)h+='<p class="rowd">Nada programado ainda.</p>';
+    for(var j=0;j<slots.length;j++){var s=slots[j];if(!s)continue;
+      h+='<div class="row'+(s.done?" done":"")+'" style="border-color:'+(s.done?"var(--grid)":"var(--ink)")+'">'+
+        '<button class="chk" data-tg2="'+c.id+'|'+j+'">✓</button>'+
+        '<span class="rowmain" style="padding:10px 12px"><span class="rowt">'+esc(s.t)+'</span>'+
+        (s.d?'<span class="rowd">'+esc(s.d)+'</span>':"")+'</span></div>'}
+    for(var j=0;j<hum.length;j++)
+      h+='<p class="rowd" style="margin-top:6px"><b>Você:</b> '+esc(hum[j].t)+'</p>';
+    h+='</div><button class="btn line" data-abrircao="'+c.id+'" style="border-style:solid;margin:12px 0 0">Abrir o dia do '+esc(c.nome)+'</button></div>'}
+  h+='<button class="btn line" id="imprimirTodos" style="border-style:solid">Imprimir o dia dos dois</button>';
+  return h}
 
 function viewDia(){var d=dia(sel),ev=eventoEm(sel),p=proxima();
   var cheios=0,feitos=0;for(var j=0;j<d.slots.length;j++){if(d.slots[j]){cheios++;if(d.slots[j].done)feitos++}}
@@ -328,7 +485,7 @@ function viewProvas(){var e=eventosOrd();
    '<p style="font-size:13px;color:var(--ink2);margin:6px 0 0">Cada prova abre um ciclo, que começa no dia seguinte à prova anterior. Toque num dia de prova para as metas e a análise das pistas.</p></div>'+
    '<button class="btn" data-sheet="evento">+ Nova prova</button>';
   for(var i=0;i<e.length;i++){var ev=e[i],c=ciclo(ev),ds=datasEntre(c.ini,c.fim),dd=diffDays(hoje(),ev.data);
-    var metas=S.metasEvento[ev.id]||[],dias=evDias(ev);
+    var dias=evDias(ev);
     h+='<div class="card" style="border-color:'+(diffDays(hoje(),evFim(ev))>=0?"var(--flag)":"var(--grid)")+'">'+
       '<div style="display:flex;justify-content:space-between;gap:12px">'+
       '<div style="min-width:0"><div class="disp" style="font-size:22px;line-height:1">'+esc(ev.nome)+'</div>'+
@@ -338,18 +495,19 @@ function viewProvas(){var e=eventosOrd();
       '<div class="tiny mono">'+(dd>=0?"dias":"passou")+'</div></div></div>'+
       '<p class="mono tiny" style="margin:8px 0 0">'+totalFeito(ds)+' entradas concluídas no ciclo</p>'+
       '<div style="border-top:1px solid var(--grid);margin-top:12px;padding-top:12px">';
-    for(var j=0;j<metas.length;j++){var m=metas[j],auto=m.tag&&m.tag!=="livre";
-      h+=barra(m.nome,auto?contar(m.tag,ds):(S.manual[m.id]||0),m.alvo,auto,m.tag,
-        {mais:'<button class="chip" data-man="'+m.id+'|-1">−</button><button class="chip" data-man="'+m.id+'|1">+</button>',
-         del:'<button class="mono tiny" style="margin-left:auto;color:var(--rest)" data-delmetae="'+ev.id+'|'+m.id+'">remover</button>'})}
-    h+='<p class="tiny mono">Dias de prova</p>';
+    h+='<p class="tiny mono">Metas da prova</p>'+
+       '<textarea rows="3" data-ftxt="meta|'+ev.id+'" placeholder="O que essa prova precisa provar. Escreva do seu jeito.">'+esc(S.txt["meta|"+ev.id]||"")+'</textarea>';
+    h+='<p class="tiny mono" style="margin-top:14px">Resumo — o que treinar para as próximas</p>'+
+       '<textarea rows="4" data-ftxt="resumo|'+ev.id+'" placeholder="Depois da prova: o que apareceu, o que entra no próximo ciclo.">'+esc(S.txt["resumo|"+ev.id]||"")+'</textarea>';
+    h+='<p class="tiny mono" style="margin-top:14px">Dias de prova</p>';
     for(var j=0;j<dias.length;j++){var p2=pd(ev.id,dias[j]);
       h+='<button class="daylist" data-pdia="'+ev.id+'|'+dias[j]+'">'+
         '<span class="daynum" style="color:var(--flag)">'+fromYmd(dias[j]).getDate()+'</span>'+
         '<span style="flex:1;min-width:0"><span class="rowt">'+DOW[dowOf(dias[j])]+' · '+rot(dias[j])+'</span>'+
         '<span class="rowd">'+p2.pistas.length+' pistas · '+(p2.grandes.length+p2.micro.length)+' metas</span></span>'+
         '<span class="disp" style="color:var(--ink2)">›</span></button>'}
-    h+='</div><div class="flexrow" style="margin:0"><button class="btn line" data-metaevento="'+ev.id+'" style="flex:1;margin:0;border-style:solid">+ Meta do ciclo</button>'+
+    h+='</div><div class="flexrow" style="margin:0">'+
+      '<button class="btn line" data-imprimirprova="'+ev.id+'" style="flex:1;margin:0;border-style:solid">Imprimir prova</button>'+
       '<button class="btn line" data-editevento="'+ev.id+'" style="flex:0 0 90px;margin:0;border-style:solid">Editar</button></div></div>'}
   return h}
 
@@ -390,18 +548,36 @@ function listaItens(arr,campo,evid,dt,ph){var h="";
   return h+'<button class="btn" data-pdadd="'+evid+'|'+dt+'|'+campo+'">+ Adicionar</button>'}
 
 function viewMais(){
-  var nd=Object.keys(S.days).length;
-  return '<div class="card"><div class="disp" style="font-size:26px;line-height:1">Backup</div>'+
-   '<p style="font-size:13px;color:var(--ink2);margin:6px 0 12px">Os dados ficam guardados neste navegador. Para levar de um aparelho a outro, exporte aqui e importe no outro. Guarde o arquivo no Drive se quiser ter uma cópia.</p>'+
+  var nd=Object.keys(S.days).length,pf=perfilAtual();
+  var h='<div class="card"><div class="disp" style="font-size:22px;line-height:1">Cães</div>';
+  for(var i=0;i<P.caes.length;i++){var c=P.caes[i],dc=dadosCao(c.id);
+    h+='<div class="row" style="border-color:var(--grid);margin-top:10px">'+
+      '<span class="rowmain"><span class="rowt">'+esc(c.nome)+'</span>'+
+      '<span class="rowd">'+Object.keys(dc.days).length+' dias programados</span></span>'+
+      '<button class="mono tiny" data-editcao="'+c.id+'" style="padding:0 10px">renomear</button>'+
+      '<button class="del" data-delcao="'+c.id+'">×</button></div>'}
+  h+='<button class="btn" data-sheet="cao" style="margin:12px 0 0">+ Adicionar cão</button></div>';
+
+  h+='<div class="card"><div class="disp" style="font-size:22px;line-height:1">Conta</div>'+
+   '<p style="font-size:13px;color:var(--ink2);margin:6px 0 12px">'+
+   (MODO==="online"?'Você está em <b>'+esc(EMAIL)+'</b>. Tudo sincroniza com o servidor — entre com esta mesma conta em qualquer aparelho.'
+    :'Você está usando <b>sem conta</b>: os dados ficam só neste aparelho. Entre com uma conta para sincronizar.')+'</p>'+
+   '<button class="btn line" id="trocarPessoa" style="border-style:solid;margin-bottom:0">'+(MODO==="online"?"Sair da conta":"Entrar com uma conta")+'</button></div>';
+
+  h+='<div class="card"><div class="disp" style="font-size:22px;line-height:1">Backup</div>'+
+   '<p style="font-size:13px;color:var(--ink2);margin:6px 0 12px">Uma cópia de tudo: cães, treinos, provas e análises. Serve de segurança e para levar dados de uma conta a outra.</p>'+
    '<button class="btn line" id="exportar" style="border-style:solid">Exportar backup (.json)</button>'+
    '<button class="btn line" id="importar" style="border-style:solid;margin-bottom:0">Importar backup</button>'+
    '<input type="file" id="fileIn" accept="application/json" style="display:none">'+
-   '<p class="mono tiny" style="margin-top:12px">'+nd+' dias com programação · '+S.eventos.length+' provas</p></div>'+
-   '<div class="card"><div class="disp" style="font-size:20px;line-height:1">Como usar</div>'+
-   '<p style="font-size:13px;color:var(--ink2);margin:8px 0 0">Três entradas de treino por dia, mais quantas extras você conseguir. Marque o ✓ ao fazer. '+
-   'As metas com exercício escolhido contam sozinhas; as livres você conta no + e −. '+
-   'Na régua do topo, cada dia mostra um ponto por entrada.</p></div>'+
-   '<button class="btn" id="apagarTudo" style="border-color:var(--flag);color:var(--flag)">Apagar todos os dados</button>'}
+   '<p class="mono tiny" style="margin-top:12px">'+esc(nomeCao(P.caoAtual))+': '+nd+' dias · '+P.eventos.length+' provas</p></div>';
+
+  h+='<div class="card"><div class="disp" style="font-size:20px;line-height:1">Como usar</div>'+
+   '<p style="font-size:13px;color:var(--ink2);margin:8px 0 0">Três entradas de treino por dia, mais quantas extras render. Marque o ✓ ao fazer. '+
+   'Troque de cão nos botões do topo, ou toque em <b>Os dois</b> para ver o dia dos dois de uma vez. '+
+   'As metas com exercício escolhido contam sozinhas; as livres você conta no + e −.</p></div>';
+
+  h+='<button class="btn" id="apagarTudo" style="border-color:var(--flag);color:var(--flag)">Apagar os dados do '+esc(nomeCao(P.caoAtual))+'</button>';
+  return h}
 
 /* ---------- impressão ---------- */
 function blocoDia(dt){var d=dia(dt),ev=eventoEm(dt),h="";
@@ -419,10 +595,29 @@ function blocoDia(dt){var d=dia(dt),ev=eventoEm(dt),h="";
   else h+='<div class="plinhas"></div>';
   return h+'</div>'}
 
+function imprimirTodos(){var h='<h2>'+DOW[dowOf(sel)]+' · '+rot(sel)+'</h2><p class="sub">Plano de treino · o dia de todos os cães</p>';
+  for(var i=0;i<P.caes.length;i++){var c=P.caes[i],dd=dadosCao(c.id),d=dd.days[sel]||diaVazio();
+    var slots=d.slots||[null,null,null],hum=d.human||[],n=0;
+    h+='<div class="pday"><div class="pdh"><div class="pdt">'+esc(c.nome)+(d.titulo?' — '+esc(d.titulo):"")+'</div>'+
+      (d.tipo?'<span class="ptag">'+TIPOS[d.tipo].l+'</span>':"")+'</div>';
+    for(var j=0;j<slots.length;j++){var s=slots[j];if(!s)continue;n++;
+      h+='<div class="pex"><span class="box"></span><span><b>'+esc(s.t)+'</b>'+
+         (s.d?'<span class="pcrit">'+esc(s.d)+'</span>':"")+'</span></div>'}
+    if(!n)for(var j=0;j<3;j++)h+='<div class="pex"><span class="box"></span><span style="flex:1"><span class="plinhas" style="display:block"></span></span></div>';
+    for(var j=0;j<hum.length;j++)h+='<div class="pex"><span class="box"></span><span><b>Você:</b> '+esc(hum[j].t)+'</span></div>';
+    h+='</div>'}
+  document.getElementById("printarea").innerHTML=h;window.print()}
+
 function imprimirProva(evid){var ev=evById(evid);if(!ev)return;
   var dias=evDias(ev);
   var h='<h2>'+esc(ev.nome)+'</h2><p class="sub">'+(dias.length>1?rot(ev.data)+" a "+rot(evFim(ev)):rot(ev.data))+
     ' · Plano Link · Agility</p>';
+  var mt=S.txt["meta|"+ev.id]||"",rs=S.txt["resumo|"+ev.id]||"";
+  h+='<div class="pday" style="border-top:none"><p class="sub" style="margin:0 0 2px">Metas da prova</p>'+
+     (mt?'<div class="pcampo" style="white-space:pre-wrap">'+esc(mt)+'</div>':'<div class="plinhas"></div><div class="plinhas"></div>')+
+     '<p class="sub" style="margin:12px 0 2px">O que treinar para as próximas</p>'+
+     (rs?'<div class="pcampo" style="white-space:pre-wrap">'+esc(rs)+'</div>':'<div class="plinhas"></div><div class="plinhas"></div><div class="plinhas"></div>')+
+     '</div>';
   for(var k=0;k<dias.length;k++){var dt=dias[k],p=pd(ev.id,dt);
     h+='<div class="pday"><div class="pdh"><div class="pdt">'+DOW[dowOf(dt)]+' '+rot(dt)+'</div>'+
        (dias.length>1?'<span class="ptag">dia '+(k+1)+' de '+dias.length+'</span>':"")+'</div>';
@@ -447,12 +642,12 @@ function imprimirProva(evid){var ev=evById(evid);if(!ev)return;
 
 function imprimir(tipo){var h="",p=proxima();
   if(tipo==="dia"){
-    h='<h2>'+DOW[dowOf(sel)]+' · '+rot(sel)+'</h2><p class="sub">Plano Link · Agility'+
+    h='<h2>'+DOW[dowOf(sel)]+' · '+rot(sel)+'</h2><p class="sub">'+esc(nomeCao(P.caoAtual))+' · Agility'+
       (p&&diffDays(sel,p.data)>=0?' — faltam '+diffDays(sel,p.data)+' dias para '+esc(p.nome):"")+'</p>';
     h+=blocoDia(sel)}
   else{
     var dias=[];for(var i=0;i<7;i++)dias.push(addDays(semana,i));
-    h='<h2>Semana '+rot(semana)+' – '+rot(addDays(semana,6))+'</h2><p class="sub">Plano Link · Agility'+
+    h='<h2>Semana '+rot(semana)+' – '+rot(addDays(semana,6))+'</h2><p class="sub">'+esc(nomeCao(P.caoAtual))+' · Agility'+
       (p?' — '+esc(p.nome)+' em '+rot(p.data)+' ('+diffDays(hoje(),p.data)+' dias)':"")+'</p>';
     var metas=S.metasSemana[semana]||[];
     if(metas.length){h+='<ul class="pmetas">';
@@ -469,7 +664,8 @@ var sheetEl=document.getElementById("sheet"),boxEl=document.getElementById("shee
 function abrir(modo,extra){ctx=extra||{};ctx.modo=modo;
   var t={slot:"Entrada",humano:"Tarefa sua",copiar:"Copiar dia para",repetir:"Repetir semana",
     metaSemana:"Nova meta da semana",metaEvento:"Nova meta do ciclo",evento:ctx.ev?"Editar prova":"Nova prova",
-    pdItem:ctx.campo==="grandes"?"Meta grande":"Micro meta",pista:ctx.pi?"Editar pista":"Nova pista"}[modo];
+    pdItem:ctx.campo==="grandes"?"Meta grande":"Micro meta",pista:ctx.pi?"Editar pista":"Nova pista",
+    cao:ctx.cao?"Editar cão":"Novo cão"}[modo];
   var h='<div class="sheethead"><div class="disp" style="font-size:22px">'+t+'</div><button class="disp" id="fecha" style="font-size:24px;color:var(--ink2)">×</button></div>';
   if(modo==="slot"){var s=ctx.sl||{t:"",tag:"outro",d:"",done:false};
     h+='<p class="tiny mono">Exercícios</p><div style="margin-bottom:10px">';
@@ -487,6 +683,9 @@ function abrir(modo,extra){ctx=extra||{};ctx.modo=modo;
       '<label class="f"><span class="tiny mono">Último dia (deixe vazio se for só um)</span><input type="date" id="fDataFim" value="'+(ev.dataFim||"")+'"></label>'+
       '<button class="btn solid" id="okEvento" style="margin-top:14px">Salvar prova</button>'+
       (ctx.ev?'<button class="btn" id="delEvento" style="border:none;color:var(--flag)">Apagar prova</button>':"")}
+  else if(modo==="cao"){
+    h+='<label class="f"><span class="tiny mono">Nome do cão</span><input type="text" id="cNome" value="'+esc(ctx.cao?ctx.cao.nome:"")+'" placeholder="Ex: Dexter"></label>'+
+      '<button class="btn solid" id="okCao" style="margin-top:14px">Salvar</button>'}
   else if(modo==="pdItem"){
     h+='<input type="text" id="fPD" placeholder="'+esc(ctx.ph||"")+'"><button class="btn solid" id="okPD" style="margin-top:14px">Adicionar</button>'}
   else if(modo==="pista"){var pi=ctx.pi||{id:uid(),nome:"",tempo:"",resultado:"",bom:"",ajustar:""};
@@ -561,10 +760,10 @@ document.addEventListener("click",function(e){
   if(id==="okEvento"){var n=document.getElementById("fN").value.trim(),dt=document.getElementById("fData").value;
     var df=document.getElementById("fDataFim").value;
     if(!n||!dt)return;var ev={id:ctx.ev?ctx.ev.id:uid(),nome:n,data:dt,dataFim:(df&&df>=dt)?df:""},achou=false;
-    S.eventos=S.eventos.map(function(x){if(x.id===ev.id){achou=true;return ev}return x});
-    if(!achou)S.eventos.push(ev);salvar();fechar();render();return}
+    P.eventos=P.eventos.map(function(x){if(x.id===ev.id){achou=true;return ev}return x});
+    if(!achou)P.eventos.push(ev);salvarP();fechar();render();return}
   if(id==="delEvento"){if(!confirm("Apagar esta prova?"))return;
-    S.eventos=S.eventos.filter(function(x){return x.id!==ctx.ev.id});delete S.metasEvento[ctx.ev.id];salvar();fechar();render();return}
+    P.eventos=P.eventos.filter(function(x){return x.id!==ctx.ev.id});salvarP();fechar();render();return}
   if(id==="okMeta"){var n=document.getElementById("fMN").value.trim(),alvo=+document.getElementById("fMA").value;
     if(!n||!alvo)return;var m={id:uid(),nome:n,tag:document.getElementById("fMT").value,alvo:alvo};
     if(ctx.modo==="metaEvento"){S.metasEvento[ctx.eventoId]=(S.metasEvento[ctx.eventoId]||[]).concat([m])}
@@ -582,6 +781,42 @@ document.addEventListener("click",function(e){
         setDia(dest,{tipo:org.tipo,titulo:org.titulo,
           slots:(org.slots||[null,null,null]).map(function(x){return x?{t:x.t,tag:x.tag,d:x.d,done:false}:null}),
           human:(org.human||[]).map(function(x){return {id:uid(),t:x.t,done:false}}),nota:atual.nota})}});
+    fechar();render();return}
+
+  if(id==="okCfg"){var u=document.getElementById("sbUrl").value.trim(),k=document.getElementById("sbKey").value.trim();
+    if(!u||!k)return;cfg={url:u,key:k};grav("sbcfg",cfg);iniciarSB();
+    if(sb)sb.auth.getSession().then(function(r){if(r&&r.data&&r.data.session)entrarComSessao(r.data.session);else render()},function(){render()});
+    else{alert("Não consegui ligar. Confira o endereço e a chave.");render()}return}
+  if(id==="trocarCfg"){cfg=null;sb=null;localStorage.removeItem("sbcfg");render();return}
+  if(id==="offline"){entrarOffline();return}
+  if(id==="okLogin"||id==="okCriar"){
+    var em=document.getElementById("loginMail").value.trim(),se=document.getElementById("loginSenha").value;
+    var msg=document.getElementById("loginMsg");
+    if(!em||!se){msg.textContent="Preencha e-mail e senha.";return}
+    msg.style.color="var(--ink2)";msg.textContent="Um instante…";
+    var f=id==="okLogin"?sb.auth.signInWithPassword({email:em,password:se}):sb.auth.signUp({email:em,password:se});
+    f.then(function(r){
+      if(r.error){msg.style.color="var(--flag)";msg.textContent=r.error.message;return}
+      if(r.data&&r.data.session)entrarComSessao(r.data.session);
+      else{msg.style.color="var(--ink2)";msg.textContent="Conta criada. Confirme o e-mail e entre."}},
+      function(){msg.style.color="var(--flag)";msg.textContent="Sem conexão com o servidor."});
+    return}
+  if(ds.cao){trocarCao(ds.cao);modoTodos=false;render();return}
+  if(ds.todos){modoTodos=true;aba="dia";render();return}
+  if(ds.abrircao){trocarCao(ds.abrircao);modoTodos=false;aba="dia";render();return}
+  if(ds.tg2){var p=ds.tg2.split("|"),dd=dadosCao(p[0]),dia2=dd.days[sel];
+    if(dia2&&dia2.slots&&dia2.slots[+p[1]]){dia2.slots[+p[1]].done=!dia2.slots[+p[1]].done;
+      marcar();renderMain();renderStrip()}return}
+  if(id==="imprimirTodos"){imprimirTodos();return}
+  if(id==="trocarPessoa"){sair();return}
+  if(ds.delcao){if(P.caes.length<2){alert("Você precisa de pelo menos um cão.");return}
+    if(!confirm("Apagar "+nomeCao(ds.delcao)+" e todo o treino dele?"))return;
+    DOC.caes=DOC.caes.filter(function(x){return x.id!==ds.delcao});delete DOC.dados[ds.delcao];
+    if(DOC.caoAtual===ds.delcao)DOC.caoAtual=DOC.caes[0].id;marcar();S=dadosCao(DOC.caoAtual);render();return}
+  if(ds.editcao){var c=caoById(ds.editcao);abrir("cao",{cao:c});return}
+  if(id==="okCao"){var n=document.getElementById("cNome").value.trim();if(!n)return;
+    if(ctx.cao){DOC.caes=DOC.caes.map(function(x){return x.id===ctx.cao.id?{id:x.id,nome:n}:x});marcar()}
+    else{var nc={id:uid(),nome:n};DOC.caes.push(nc);DOC.caoAtual=nc.id;marcar();S=dadosCao(nc.id);modoTodos=false}
     fechar();render();return}
 
   if(ds.pdia){var p=ds.pdia.split("|");pdSel={eventoId:p[0],data:p[1]};aba="provadia";render();return}
@@ -612,24 +847,28 @@ document.addEventListener("click",function(e){
 
   if(id==="imprimirDia"){imprimir("dia");return}
   if(id==="imprimirSemana"){imprimir("semana");return}
-  if(id==="exportar"){var blob=new Blob([JSON.stringify(S)],{type:"application/json"});
+  if(id==="exportar"){var blob=new Blob([JSON.stringify({v:3,doc:DOC})],{type:"application/json"});
     var a=document.createElement("a");a.href=URL.createObjectURL(blob);
-    a.download="plano-link-"+hoje()+".json";a.click();return}
+    a.download="plano-agility-"+hoje()+".json";a.click();return}
   if(id==="importar"){document.getElementById("fileIn").click();return}
-  if(id==="apagarTudo"){if(!confirm("Apagar tudo? Isso não tem volta."))return;
-    localStorage.removeItem("planoLink");location.reload();return}
+  if(id==="apagarTudo"){if(!confirm("Apagar todo o treino do "+nomeCao(P.caoAtual)+"? Isso não tem volta."))return;
+    DOC.dados[P.caoAtual]=dadosVazio();S=DOC.dados[P.caoAtual];marcar();render();return}
 });
 
 document.addEventListener("change",function(e){
   if(e.target.id==="fileIn"&&e.target.files[0]){var fr=new FileReader();
     fr.onload=function(){try{var o=JSON.parse(fr.result);
-      S.days=o.days||{};S.manual=o.manual||{};S.metasSemana=o.metasSemana||{};
-      S.metasEvento=o.metasEvento||{};if(o.eventos&&o.eventos.length)S.eventos=o.eventos;
-      salvar();render();alert("Backup importado.")}catch(err){alert("Arquivo inválido.")}};
+      var doc=(o&&o.doc)?o.doc:(o&&o.days?{caes:[{id:uid(),nome:"Importado"}],caoAtual:null,eventos:o.eventos||[],dados:{}}:null);
+      if(o&&o.days&&doc){doc.caoAtual=doc.caes[0].id;doc.dados[doc.caes[0].id]={days:o.days||{},manual:o.manual||{},
+        metasSemana:o.metasSemana||{},prova:o.prova||{},txt:o.txt||{}}}
+      if(!doc)throw 1;
+      if(!confirm("Isso substitui o que está aqui pelos dados do arquivo. Continuar?"))return;
+      aplicarDoc(doc);marcar();render();alert("Backup importado.")}catch(err){alert("Arquivo inválido.")}};
     fr.readAsText(e.target.files[0])}
 });
 
 document.addEventListener("input",function(e){
+  if(e.target.dataset&&e.target.dataset.ftxt){S.txt[e.target.dataset.ftxt]=e.target.value;salvar()}
   if(e.target.id==="tituloDia"){var v=e.target.value;S.days[sel]=Object.assign(dia(sel),{titulo:v});salvar()}
   if(e.target.id==="notaDia"){var v=e.target.value;S.days[sel]=Object.assign(dia(sel),{nota:v});salvar()}
 });
