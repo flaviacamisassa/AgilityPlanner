@@ -13,6 +13,7 @@
 :root{
   --paper:#E7EAE3; --deep:#DCE0D7; --grid:#C9CFC2; --ink:#16242E; --ink2:#41525C;
   --zone:#F2C230; --ring:#2E6B52; --flag:#C2413C; --rest:#8C93A1; --white:#FBFBF8;
+  --panel:#16242E; --panelInk:#FBFBF8;
   --disp:"Helvetica Neue",Arial,sans-serif;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -21,8 +22,6 @@ body{
   background:var(--paper); color:var(--ink);
   font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
   font-size:15px; line-height:1.45;
-  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
-  background-size:22px 22px; background-position:-1px -1px;
   padding-bottom:60px;
 }
 .wrap{max-width:640px;margin:0 auto}
@@ -49,7 +48,7 @@ nav{display:flex;gap:6px;padding:2px 18px 12px;position:sticky;top:0;background:
 .tab.on{background:var(--ink);color:var(--white);border-color:var(--ink)}
 main{padding:0 18px}
 .card{background:var(--white);border:1.5px solid var(--ink);border-radius:10px;padding:16px;margin-bottom:16px}
-.card.dark{background:var(--ink);color:var(--white);border-color:var(--ink)}
+.card.dark{background:var(--panel);color:var(--panelInk);border-color:var(--panel)}
 .chip{font-family:var(--disp);font-size:11px;padding:5px 10px;border-radius:99px;border:1.5px solid var(--grid);color:var(--ink2);margin:0 5px 5px 0;display:inline-block}
 .chip.on{background:var(--ink);color:var(--white);border-color:var(--ink)}
 .titleinput{font-family:var(--disp);font-size:26px;line-height:1;width:100%;border:none;background:none;outline:none;padding:2px 0;margin-top:2px}
@@ -101,6 +100,12 @@ label.f{display:block;margin-top:10px}
 .pessoa{width:100%;text-align:left;background:var(--white);border:1.5px solid var(--ink);border-radius:8px;
   padding:14px;margin-bottom:9px;font-family:var(--disp);font-size:20px;text-transform:uppercase;
   display:flex;justify-content:space-between;align-items:center}
+.temas{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.tema{width:62px;border-radius:8px;overflow:hidden;border:2px solid var(--grid);padding:0;background:none}
+.tema.on{border-color:var(--ink)}
+.tema i{display:block;height:30px;position:relative}
+.tema span{display:block;font-size:9px;text-transform:uppercase;letter-spacing:.06em;padding:4px 0;
+  background:var(--white);color:var(--ink2)}
 
 #printarea{display:none}
 @media print{
@@ -180,9 +185,9 @@ label.f{display:block;margin-top:10px}
    Antes da primeira sincronia, rode uma vez o SQL que mandei
    junto; sem ele o app segue salvando só no aparelho.
    ========================================================== */
-var SB_URL = "https://gvxxhfegpnltvbdtvmuu.supabase.co";
-var SB_KEY = "sb_publishable__VgarEvJIwbTkpqTKSl2SA_xLO02...";
-var CHAVE  = "link-dexter-2026-xK9m";
+var SB_URL = "";
+var SB_KEY = "";
+var CHAVE  = "";
 /* ========================================================== */
 
 /* ---------- datas ---------- */
@@ -214,6 +219,25 @@ function diaVazio(){return {tipo:null,titulo:"",slots:[null,null,null],human:[],
 /* ---------- sincronia e dados ---------- */
 function ler(k,fb){try{var v=localStorage.getItem(k);return v?JSON.parse(v):fb}catch(e){return fb}}
 function grav(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+
+/* ---------- temas ---------- */
+var TEMAS={
+ areia:{n:"Areia",v:{paper:"#F6F1E7",deep:"#EBE3D4",grid:"#DCD2BF",ink:"#2A2118",ink2:"#6B5D4A",
+   zone:"#E0A32B",ring:"#4A7C59",flag:"#C0533B",rest:"#A89883",white:"#FFFDF8",panel:"#2A2118",panelInk:"#FFFDF8"}},
+ linho:{n:"Linho",v:{paper:"#F2EFEA",deep:"#E6E1D9",grid:"#D5CFC4",ink:"#20242B",ink2:"#5C636E",
+   zone:"#D9A441",ring:"#3F7A63",flag:"#B8453E",rest:"#9A9A95",white:"#FFFFFF",panel:"#20242B",panelInk:"#FFFFFF"}},
+ menta:{n:"Menta",v:{paper:"#EAF3EE",deep:"#D9E9E0",grid:"#BFD8CB",ink:"#142A22",ink2:"#446356",
+   zone:"#E6B33C",ring:"#2E7D5B",flag:"#C2503F",rest:"#8FA79B",white:"#FBFEFC",panel:"#142A22",panelInk:"#FBFEFC"}},
+ lavanda:{n:"Lavanda",v:{paper:"#F0EDF7",deep:"#E2DCF0",grid:"#CEC6E4",ink:"#221C33",ink2:"#5A5177",
+   zone:"#D9A62E",ring:"#4A6E8A",flag:"#B8475F",rest:"#9A93B0",white:"#FDFCFF",panel:"#221C33",panelInk:"#FDFCFF"}},
+ noite:{n:"Noite",v:{paper:"#171A21",deep:"#20242E",grid:"#343B49",ink:"#EDEFF3",ink2:"#9BA5B5",
+   zone:"#E8B83E",ring:"#4FA37A",flag:"#E06A5C",rest:"#6B7585",white:"#22262F",panel:"#2C3442",panelInk:"#EDEFF3"}}
+};
+var tema=ler("tema","areia");if(!TEMAS[tema])tema="areia";
+function pintarTema(t){tema=t;grav("tema",t);var v=TEMAS[t].v,r=document.documentElement;
+  for(var k in v)r.style.setProperty("--"+k,v[k]);
+  var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute("content",v.paper)}
+pintarTema(tema);
 
 var sb=null, MODO="local", estado="", tsync=null, falhaSync="";
 var SYNC=!!(SB_URL&&SB_KEY&&CHAVE);
@@ -537,6 +561,16 @@ function viewMais(){
       '<button class="del" data-delcao="'+c.id+'">×</button></div>'}
   h+='<button class="btn" data-sheet="cao" style="margin:12px 0 0">+ Adicionar cão</button></div>';
 
+  h+='<div class="card"><div class="disp" style="font-size:22px;line-height:1">Aparência</div>'+
+   '<p style="font-size:13px;color:var(--ink2);margin:6px 0 0">Vale para este aparelho.</p><div class="temas">';
+  for(var k in TEMAS){var v=TEMAS[k].v;
+    h+='<button class="tema'+(tema===k?" on":"")+'" data-tema="'+k+'">'+
+      '<i style="background:'+v.paper+'"><b style="position:absolute;left:7px;top:7px;width:30px;height:7px;border-radius:3px;background:'+v.ink+'"></b>'+
+      '<b style="position:absolute;left:7px;bottom:6px;width:16px;height:6px;border-radius:3px;background:'+v.zone+'"></b>'+
+      '<b style="position:absolute;left:27px;bottom:6px;width:10px;height:6px;border-radius:3px;background:'+v.ring+'"></b></i>'+
+      '<span>'+TEMAS[k].n+'</span></button>'}
+  h+='</div></div>';
+
   h+='<div class="card"><div class="disp" style="font-size:22px;line-height:1">Onde ficam seus dados</div>'+
    '<p style="font-size:13px;color:var(--ink2);margin:6px 0 12px">'+
    (MODO==="online"?'Salvos no servidor e sincronizando sozinhos. Abrindo este mesmo endereço no celular ou no computador, tudo aparece igual.'
@@ -770,6 +804,7 @@ document.addEventListener("click",function(e){
     if(dia2&&dia2.slots&&dia2.slots[+p[1]]){dia2.slots[+p[1]].done=!dia2.slots[+p[1]].done;
       marcar();renderMain();renderStrip()}return}
   if(id==="imprimirTodos"){imprimirTodos();return}
+  if(ds.tema){pintarTema(ds.tema);renderMain();return}
   if(id==="tentarDeNovo"){location.reload();return}
   if(ds.delcao){if(P.caes.length<2){alert("Você precisa de pelo menos um cão.");return}
     if(!confirm("Apagar "+nomeCao(ds.delcao)+" e todo o treino dele?"))return;
