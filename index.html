@@ -164,15 +164,25 @@ label.f{display:block;margin-top:10px}
 "use strict";
 
 /* ==========================================================
-   LIGAÇÃO COM O SUPABASE
-   Cole aqui os dados do seu projeto (Settings › API Keys).
-   Com isso preenchido, quem abrir o link já cai direto na
-   tela de login — não precisa configurar nada.
-   A chave publishable/anon é pública de propósito; quem
-   protege os dados são as políticas da tabela.
+   SEM LOGIN. O app abre direto e salva neste aparelho.
+
+   SINCRONIA ENTRE CELULAR E COMPUTADOR (opcional)
+   Deixando as três linhas abaixo vazias, o app funciona
+   normalmente, só que cada aparelho guarda o seu.
+   Para os dois mostrarem a mesma coisa, preencha:
+     SB_URL   — Project URL, em Settings › API Keys
+     SB_KEY   — a Publishable key da mesma tela
+     CHAVE    — invente uma palavra-passe longa e esquisita
+                (ex: "link-dexter-2026-xK9m") e use a MESMA
+                em todos os aparelhos. É ela que diz qual
+                plano é o seu. Não precisa decorar: já fica
+                escrita aqui.
+   Antes da primeira sincronia, rode uma vez o SQL que mandei
+   junto; sem ele o app segue salvando só no aparelho.
    ========================================================== */
-var SB_URL = "https://gvxxhfegpnltvbdtvmuu.supabase.co";   // ex: https://abcdefgh.supabase.co
-var SB_KEY = "sb_publishable__VgarEvJIwbTkpqTKSl2SA_xLO02DsY";   // ex: sb_publishable_xxx  ou  eyJhbGciOi...
+var SB_URL = "";
+var SB_KEY = "";
+var CHAVE  = "";
 /* ========================================================== */
 
 /* ---------- datas ---------- */
@@ -201,21 +211,20 @@ var ATALHOS=[["Slalom em velocidade","slalom"],["Passarela — distância e velo
 function uid(){return Math.random().toString(36).slice(2,9)}
 function diaVazio(){return {tipo:null,titulo:"",slots:[null,null,null],human:[],nota:""}}
 
-/* ---------- conta, sincronia e dados ---------- */
+/* ---------- sincronia e dados ---------- */
 function ler(k,fb){try{var v=localStorage.getItem(k);return v?JSON.parse(v):fb}catch(e){return fb}}
 function grav(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 
-var cfg=ler("sbcfg",null), sb=null, UID=null, EMAIL=null, MODO="deslogado", estado="", tsync=null;
-if(SB_URL&&SB_KEY)cfg={url:SB_URL,key:SB_KEY};
-function iniciarSB(){if(cfg&&cfg.url&&cfg.key&&window.supabase){
-    try{sb=window.supabase.createClient(cfg.url,cfg.key)}catch(e){sb=null}}}
-iniciarSB();
+var sb=null, MODO="local", estado="", tsync=null, falhaSync="";
+var SYNC=!!(SB_URL&&SB_KEY&&CHAVE);
+if(SYNC&&window.supabase){try{sb=window.supabase.createClient(SB_URL,SB_KEY)}catch(e){sb=null}}
+if(SYNC&&!sb){SYNC=false;falhaSync="sem internet"}
 
 function dadosVazio(){return {days:{},manual:{},metasSemana:{},prova:{},txt:{}}}
 function docVazio(){return {caes:[],caoAtual:null,eventos:[],dados:{}}}
 var DOC=docVazio(), P=DOC, S=dadosVazio();
 
-function keyLocal(){return "planoAgility."+(UID||"local")}
+function keyLocal(){return "planoAgility."+(CHAVE||"local")}
 function salvarLocal(){grav(keyLocal(),{doc:DOC,updated_at:new Date().toISOString()})}
 function marcar(){P=DOC;salvarLocal();
   if(MODO==="online"){estado="salvando";pintaEstado();clearTimeout(tsync);tsync=setTimeout(empurrar,1200)}
@@ -226,7 +235,7 @@ function salvarCao(){marcar()}
 function dadosCao(cid){if(!DOC.dados[cid])DOC.dados[cid]=dadosVazio();return DOC.dados[cid]}
 function caoById(id){for(var i=0;i<DOC.caes.length;i++)if(DOC.caes[i].id===id)return DOC.caes[i];return null}
 function nomeCao(id){var c=caoById(id);return c?c.nome:"—"}
-function perfilAtual(){return EMAIL?{nome:EMAIL}:null}
+function perfilAtual(){return null}
 function trocarCao(cid){DOC.caoAtual=cid;marcar();S=dadosCao(cid)}
 
 function aplicarDoc(doc){DOC=doc&&typeof doc==="object"?doc:docVazio();
@@ -238,9 +247,10 @@ function aplicarDoc(doc){DOC=doc&&typeof doc==="object"?doc:docVazio();
 function pintaEstado(){var el=document.getElementById("estado");
   if(el)el.textContent=MODO==="online"?(estado||"sincronizado"):(estado||"neste aparelho")}
 
-function empurrar(){if(MODO!=="online"||!sb||!UID){return}
-  sb.from("planos").upsert({user_id:UID,doc:DOC,updated_at:new Date().toISOString()}).then(function(r){
-    estado=r&&r.error?"sem conexão":"sincronizado";pintaEstado()})}
+function empurrar(){if(MODO!=="online"||!sb){return}
+  sb.from("planos_chave").upsert({chave:CHAVE,doc:DOC,updated_at:new Date().toISOString()}).then(function(r){
+    if(r&&r.error){estado="sem conexão";falhaSync=r.error.message}else estado="sincronizado";
+    pintaEstado()},function(){estado="sem conexão";pintaEstado()})}
 
 /* dados da versão anterior, guardados só neste aparelho */
 function migrarAntigo(){var app=ler("planoLink.app",null);
@@ -255,26 +265,22 @@ function migrarAntigo(){var app=ler("planoLink.app",null);
     return {caes:[c],caoAtual:c.id,eventos:velho.eventos||[],dados:d2}}
   return null}
 
-function entrarComSessao(sess){UID=sess.user.id;EMAIL=sess.user.email;MODO="online";estado="carregando";
+function abrirLocal(est){MODO="local";
+  var loc=ler(keyLocal(),null);aplicarDoc(loc?loc.doc:migrarAntigo());
+  estado=est||"neste aparelho";aba="dia";render()}
+
+/* abre direto: sem conta, sem senha */
+function abrirApp(){
+  if(!SYNC){abrirLocal();return}
   var loc=ler(keyLocal(),null);
-  sb.from("planos").select("doc,updated_at").eq("user_id",UID).maybeSingle().then(function(r){
-    if(r.error){aplicarDoc(loc?loc.doc:migrarAntigo());estado="sem conexão"}
-    else if(r.data&&(!loc||String(r.data.updated_at)>String(loc.updated_at))){
+  MODO="online";estado="carregando";
+  sb.from("planos_chave").select("doc,updated_at").eq("chave",CHAVE).maybeSingle().then(function(r){
+    if(r&&r.error){falhaSync=r.error.message;MODO="local";abrirLocal("sem conexão");return}
+    if(r&&r.data&&(!loc||String(r.data.updated_at)>String(loc.updated_at))){
       aplicarDoc(r.data.doc);salvarLocal();estado="sincronizado"}
     else{aplicarDoc(loc?loc.doc:migrarAntigo());salvarLocal();estado="sincronizado";empurrar()}
-    aba="dia";sel=hoje();semana=startOfWeek(sel);modoTodos=false;render()})}
-
-function entrarOffline(){UID=null;EMAIL=null;MODO="local";
-  var loc=ler(keyLocal(),null);aplicarDoc(loc?loc.doc:migrarAntigo());
-  estado="neste aparelho";aba="dia";render()}
-
-function sair(){var fim=function(){UID=null;EMAIL=null;MODO="deslogado";DOC=docVazio();P=DOC;S=dadosVazio();render()};
-  if(sb)sb.auth.signOut().then(fim,fim);else fim()}
-
-/* sessão já aberta? */
-if(sb)sb.auth.getSession().then(function(r){
-  if(r&&r.data&&r.data.session)entrarComSessao(r.data.session);else render()},function(){render()});
-function salvar(){try{localStorage.setItem("planoLink",JSON.stringify(S))}catch(e){alert("Não consegui salvar neste navegador.")}}
+    aba="dia";sel=hoje();semana=startOfWeek(sel);modoTodos=false;render()},
+    function(){MODO="local";abrirLocal("sem conexão")})}
 
 var aba="dia", sel=hoje(), semana=startOfWeek(hoje()), fimStrip=addDays(startOfWeek(hoje()),69), pdSel=null;
 
@@ -305,7 +311,6 @@ function esc(t){return String(t==null?"":t).replace(/[&<>"']/g,function(c){
 var modoTodos=false;
 
 function render(){
-  if(MODO==="deslogado"){renderLogin();return}
   document.querySelector("header").style.display="";
   document.getElementById("strip").style.display="";
   document.querySelector("nav").style.display="";
@@ -314,36 +319,10 @@ function render(){
   var t=document.querySelectorAll(".tab[data-tab]");
   for(var i=0;i<t.length;i++)t[i].className="tab"+(t[i].dataset.tab===aba?" on":"")}
 
-function renderLogin(){
-  document.querySelector("header").style.display="none";
-  document.getElementById("strip").style.display="none";
-  document.querySelector("nav").style.display="none";
-  document.getElementById("topbar").innerHTML="";
-  var h='<div style="padding:26px 0 16px"><p class="tiny mono" style="margin:0">Plano de treino · Agility</p>'+
-    '<h1 style="margin-top:4px">Entrar</h1></div>';
-  if(!sb){
-    h+='<div class="card"><div class="disp" style="font-size:20px;line-height:1">Falta ligar o servidor</div>'+
-      '<p style="font-size:13px;color:var(--ink2);margin:8px 0 12px">Cole aqui os dois dados do seu projeto no Supabase (Project Settings › API). Ficam guardados neste aparelho.</p>'+
-      '<label class="f"><span class="tiny mono">Project URL</span><input type="text" id="sbUrl" value="'+esc(cfg?cfg.url:"")+'" placeholder="https://xxxx.supabase.co"></label>'+
-      '<label class="f"><span class="tiny mono">Anon public key</span><input type="text" id="sbKey" value="'+esc(cfg?cfg.key:"")+'" placeholder="eyJhbGciOi..."></label>'+
-      '<button class="btn solid" id="okCfg" style="margin-top:14px">Salvar e continuar</button></div>'+
-      '<button class="btn" id="offline">Usar só neste aparelho, sem conta</button>';
-    document.getElementById("main").innerHTML=h;return}
-  h+='<div class="card">'+
-    '<label class="f"><span class="tiny mono">E-mail</span><input type="text" id="loginMail" placeholder="voce@email.com"></label>'+
-    '<label class="f"><span class="tiny mono">Senha</span><input type="password" id="loginSenha" placeholder="mínimo 6 caracteres"></label>'+
-    '<button class="btn solid" id="okLogin" style="margin-top:14px">Entrar</button>'+
-    '<button class="btn line" id="okCriar" style="border-style:solid;margin-bottom:0">Criar conta</button>'+
-    '<p id="loginMsg" style="font-size:13px;color:var(--flag);margin:10px 0 0"></p></div>'+
-    '<p style="font-size:12px;color:var(--ink2)">Cada pessoa tem sua conta, seus cães e seu histórico. Entrando com a mesma conta no celular e no computador, os dois ficam iguais.</p>'+
-    '<button class="btn" id="offline">Usar só neste aparelho, sem conta</button>'+
-    (SB_URL&&SB_KEY?"":'<button class="btn" id="trocarCfg" style="border:none;color:var(--ink2)">Trocar o servidor</button>');
-  document.getElementById("main").innerHTML=h}
-
 function renderTop(){var h="",p=perfilAtual();
   for(var i=0;i<P.caes.length;i++){var c=P.caes[i];
     h+='<button class="dog'+(!modoTodos&&P.caoAtual===c.id?" on":"")+'" data-cao="'+c.id+'">'+esc(c.nome)+'</button>'}
-  if(P.caes.length>1)h+='<button class="dog todos'+(modoTodos?" on":"")+'" data-todos="1">Os dois</button>';
+  if(P.caes.length>1)h+='<button class="dog todos'+(modoTodos?" on":"")+'" data-todos="1">'+(P.caes.length===2?"Os dois":"Todos")+'</button>';
   h+='<button class="dog" data-sheet="cao">+</button>';
   h+='<span class="mono tiny" id="estado" style="margin-left:auto"></span>';
   document.getElementById("topbar").innerHTML=h;pintaEstado()}
@@ -558,14 +537,15 @@ function viewMais(){
       '<button class="del" data-delcao="'+c.id+'">×</button></div>'}
   h+='<button class="btn" data-sheet="cao" style="margin:12px 0 0">+ Adicionar cão</button></div>';
 
-  h+='<div class="card"><div class="disp" style="font-size:22px;line-height:1">Conta</div>'+
+  h+='<div class="card"><div class="disp" style="font-size:22px;line-height:1">Onde ficam seus dados</div>'+
    '<p style="font-size:13px;color:var(--ink2);margin:6px 0 12px">'+
-   (MODO==="online"?'Você está em <b>'+esc(EMAIL)+'</b>. Tudo sincroniza com o servidor — entre com esta mesma conta em qualquer aparelho.'
-    :'Você está usando <b>sem conta</b>: os dados ficam só neste aparelho. Entre com uma conta para sincronizar.')+'</p>'+
-   '<button class="btn line" id="trocarPessoa" style="border-style:solid;margin-bottom:0">'+(MODO==="online"?"Sair da conta":"Entrar com uma conta")+'</button></div>';
+   (MODO==="online"?'Salvos no servidor e sincronizando sozinhos. Abrindo este mesmo endereço no celular ou no computador, tudo aparece igual.'
+    :(SYNC||falhaSync?'<b>Sem sincronia agora</b>'+(falhaSync?' ('+esc(falhaSync)+')':"")+'. Pode seguir trabalhando: tudo fica salvo neste aparelho e sobe quando a conexão voltar.'
+      :'Salvos <b>neste aparelho</b>. Para o celular e o computador mostrarem a mesma coisa, falta preencher a sincronia no começo do arquivo.'))+'</p>'+
+   (MODO==="online"?'':'<button class="btn line" id="tentarDeNovo" style="border-style:solid;margin-bottom:0">Tentar conectar de novo</button>')+'</div>';
 
   h+='<div class="card"><div class="disp" style="font-size:22px;line-height:1">Backup</div>'+
-   '<p style="font-size:13px;color:var(--ink2);margin:6px 0 12px">Uma cópia de tudo: cães, treinos, provas e análises. Serve de segurança e para levar dados de uma conta a outra.</p>'+
+   '<p style="font-size:13px;color:var(--ink2);margin:6px 0 12px">Uma cópia de tudo: cães, treinos, provas e análises. Guarde de vez em quando — é o que salva se este aparelho se perder.</p>'+
    '<button class="btn line" id="exportar" style="border-style:solid">Exportar backup (.json)</button>'+
    '<button class="btn line" id="importar" style="border-style:solid;margin-bottom:0">Importar backup</button>'+
    '<input type="file" id="fileIn" accept="application/json" style="display:none">'+
@@ -783,24 +763,6 @@ document.addEventListener("click",function(e){
           human:(org.human||[]).map(function(x){return {id:uid(),t:x.t,done:false}}),nota:atual.nota})}});
     fechar();render();return}
 
-  if(id==="okCfg"){var u=document.getElementById("sbUrl").value.trim(),k=document.getElementById("sbKey").value.trim();
-    if(!u||!k)return;cfg={url:u,key:k};grav("sbcfg",cfg);iniciarSB();
-    if(sb)sb.auth.getSession().then(function(r){if(r&&r.data&&r.data.session)entrarComSessao(r.data.session);else render()},function(){render()});
-    else{alert("Não consegui ligar. Confira o endereço e a chave.");render()}return}
-  if(id==="trocarCfg"){cfg=null;sb=null;localStorage.removeItem("sbcfg");render();return}
-  if(id==="offline"){entrarOffline();return}
-  if(id==="okLogin"||id==="okCriar"){
-    var em=document.getElementById("loginMail").value.trim(),se=document.getElementById("loginSenha").value;
-    var msg=document.getElementById("loginMsg");
-    if(!em||!se){msg.textContent="Preencha e-mail e senha.";return}
-    msg.style.color="var(--ink2)";msg.textContent="Um instante…";
-    var f=id==="okLogin"?sb.auth.signInWithPassword({email:em,password:se}):sb.auth.signUp({email:em,password:se});
-    f.then(function(r){
-      if(r.error){msg.style.color="var(--flag)";msg.textContent=r.error.message;return}
-      if(r.data&&r.data.session)entrarComSessao(r.data.session);
-      else{msg.style.color="var(--ink2)";msg.textContent="Conta criada. Confirme o e-mail e entre."}},
-      function(){msg.style.color="var(--flag)";msg.textContent="Sem conexão com o servidor."});
-    return}
   if(ds.cao){trocarCao(ds.cao);modoTodos=false;render();return}
   if(ds.todos){modoTodos=true;aba="dia";render();return}
   if(ds.abrircao){trocarCao(ds.abrircao);modoTodos=false;aba="dia";render();return}
@@ -808,7 +770,7 @@ document.addEventListener("click",function(e){
     if(dia2&&dia2.slots&&dia2.slots[+p[1]]){dia2.slots[+p[1]].done=!dia2.slots[+p[1]].done;
       marcar();renderMain();renderStrip()}return}
   if(id==="imprimirTodos"){imprimirTodos();return}
-  if(id==="trocarPessoa"){sair();return}
+  if(id==="tentarDeNovo"){location.reload();return}
   if(ds.delcao){if(P.caes.length<2){alert("Você precisa de pelo menos um cão.");return}
     if(!confirm("Apagar "+nomeCao(ds.delcao)+" e todo o treino dele?"))return;
     DOC.caes=DOC.caes.filter(function(x){return x.id!==ds.delcao});delete DOC.dados[ds.delcao];
@@ -858,7 +820,8 @@ document.addEventListener("click",function(e){
 document.addEventListener("change",function(e){
   if(e.target.id==="fileIn"&&e.target.files[0]){var fr=new FileReader();
     fr.onload=function(){try{var o=JSON.parse(fr.result);
-      var doc=(o&&o.doc)?o.doc:(o&&o.days?{caes:[{id:uid(),nome:"Importado"}],caoAtual:null,eventos:o.eventos||[],dados:{}}:null);
+      if(o&&o.length&&o[0]&&o[0].doc)o=o[0];          /* linha copiada do Supabase */
+      var doc=(o&&o.doc)?o.doc:(o&&o.caes)?o:(o&&o.days?{caes:[{id:uid(),nome:"Importado"}],caoAtual:null,eventos:o.eventos||[],dados:{}}:null);
       if(o&&o.days&&doc){doc.caoAtual=doc.caes[0].id;doc.dados[doc.caes[0].id]={days:o.days||{},manual:o.manual||{},
         metasSemana:o.metasSemana||{},prova:o.prova||{},txt:o.txt||{}}}
       if(!doc)throw 1;
@@ -874,7 +837,7 @@ document.addEventListener("input",function(e){
 });
 
 sheetEl.addEventListener("click",function(e){if(e.target===sheetEl)fechar()});
-render();
+abrirApp();
 </script>
 </body>
 </html>
