@@ -101,6 +101,10 @@ textarea,input[type=text],input[type=date],input[type=number],select{
 .gcell b{font-family:var(--sans);font-weight:700;font-size:17px;display:block;line-height:1}
 .gcell span{font-size:9px;opacity:.7;text-transform:uppercase}
 label.f{display:block;margin-top:10px}
+.subab{display:flex;gap:0;background:var(--deep);border-radius:99px;padding:3px;margin-bottom:14px}
+.sab{flex:1;font-family:var(--sans);font-weight:600;font-size:13.5px;padding:9px 10px;border-radius:99px;
+  color:var(--ink2);text-align:center}
+.sab.on{background:var(--h1);color:#fff}
 .alerta{margin:0 18px 12px;background:#FFF3D6;border:1.5px solid var(--h2);border-radius:10px;
   padding:11px 13px;font-size:13px;line-height:1.45;color:#5A4410}
 .alerta button{display:block;margin-top:8px;background:var(--h1);color:#fff;font-weight:600;
@@ -234,8 +238,7 @@ label.f{display:block;margin-top:10px}
 
   <nav>
     <button class="tab on" data-tab="dia">Dia</button>
-    <button class="tab" data-tab="semana">Semana</button>
-    <button class="tab" data-tab="prog">Progressão</button>
+    <button class="tab" data-tab="hab">Habilidades</button>
     <button class="tab" data-tab="provas">Provas</button>
     <button class="tab" data-tab="pistas">Pistas</button>
     <button class="tab" data-tab="mais">Mais</button>
@@ -433,7 +436,7 @@ function configurar(){
 configurar();
 
 function dadosVazio(){return {days:{},manual:{},metasSemana:{},prova:{},txt:{}}}
-function docVazio(){return {caes:[],caoAtual:null,eventos:[],dados:{},biblio:[],prog:[]}}
+function docVazio(){return {caes:[],caoAtual:null,eventos:[],dados:{},biblio:[],prog:[],syn:[]}}
 var DOC=docVazio(), P=DOC, S=dadosVazio();
 
 function keyLocal(){return "planoAgility."+(CHAVE||"local")}
@@ -458,6 +461,11 @@ function salvarAgora(){marcar();
       else{estado="sincronizado";aviso("Salvo e sincronizado")}
       pintaEstado()},function(){estado="sem conexão";pintaEstado();aviso("Salvo neste aparelho")})}
   else aviso("Salvo neste aparelho")}
+function rascSynEx(){var t=document.getElementById("seT"),u=document.getElementById("seU"),o=document.getElementById("seO");
+  var b=ctx.ex||{};
+  return {mid:ctx.mid,ex:ctx.ex?{id:b.id,t:t?t.value:b.t,url:u?u.value:b.url,nota:o?o.value:b.nota,
+    feito:b.feito,check:b.check}:null,check:(ctx.check||[]).slice(),
+    _t:t?t.value:"",_u:u?u.value:"",_o:o?o.value:""}}
 function rascunhoFoto(){var t=document.getElementById("bTit"),n=document.getElementById("bNota");
   var base=ctx.foto||{};
   return {foto:{id:base.id,titulo:t?t.value:(base.titulo||""),nota:n?n.value:(base.nota||""),
@@ -466,10 +474,19 @@ function rascunhoFoto(){var t=document.getElementById("bTit"),n=document.getElem
 function rascunhoSlot(){var t=document.getElementById("fT"),g=document.getElementById("fTag"),dd=document.getElementById("fD");
   if(!t)return ctx.sl||{t:"",tag:"outro",d:"",done:false};
   return {t:t.value,tag:g?g.value:"outro",d:dd?dd.value:"",done:ctx.sl?ctx.sl.done:false}}
+function textoSyn(s){if(!s||!s.syn||!s.syn.length)return "";
+  var out=[],i;for(i=0;i<s.syn.length;i++){var nm=synNome(s.syn[i]);if(nm)out.push(nm)}
+  return out.length?'<span class="pcrit">Synergy: '+esc(out.join(" \u00b7 "))+'</span>':""}
 function textoPassos(s){if(!s||!s.passos||!s.passos.length)return "";
   var out=[],i;for(i=0;i<s.passos.length;i++){var pr=s.passos[i].split("|"),ee=etapaById(pr[0],pr[1]);
     if(ee)out.push(ee.t)}
   return out.length?'<span class="pcrit">Etapas: '+esc(out.join(" \u00b7 "))+'</span>':""}
+function selosSyn(s){if(!s||!s.syn||!s.syn.length)return "";
+  var h='<div class="minif" style="margin-bottom:6px">',n=0,i;
+  for(i=0;i<s.syn.length;i++){var nm=synNome(s.syn[i]);if(!nm)continue;n++;
+    h+='<span class="nivb" style="border-color:var(--h1);color:var(--h1)">'+
+      '<i class="niv" style="background:'+(synOk(s.syn[i])?"var(--h1)":"transparent")+';border-color:var(--h1)"></i>'+esc(nm)+'</span>'}
+  return n?h+'</div>':""}
 function selosPassos(s){if(!s||!s.passos||!s.passos.length)return "";
   var h='<div class="minif" style="margin-bottom:6px">',i,n=0;
   for(i=0;i<s.passos.length;i++){var pr=s.passos[i].split("|"),ee=etapaById(pr[0],pr[1]);
@@ -495,7 +512,7 @@ function perfilAtual(){return null}
 function trocarCao(cid){DOC.caoAtual=cid;marcar();S=dadosCao(cid)}
 
 function aplicarDoc(doc){DOC=doc&&typeof doc==="object"?doc:docVazio();
-  if(!DOC.caes)DOC.caes=[];if(!DOC.dados)DOC.dados={};if(!DOC.eventos)DOC.eventos=[];if(!DOC.biblio)DOC.biblio=[];if(!DOC.prog)DOC.prog=[];
+  if(!DOC.caes)DOC.caes=[];if(!DOC.dados)DOC.dados={};if(!DOC.eventos)DOC.eventos=[];if(!DOC.biblio)DOC.biblio=[];if(!DOC.prog)DOC.prog=[];if(!DOC.syn)DOC.syn=[];
   if(!DOC.caes.length){var c={id:uid(),nome:"Meu cão"};DOC.caes=[c];DOC.caoAtual=c.id}
   if(!DOC.caoAtual||!caoById(DOC.caoAtual))DOC.caoAtual=DOC.caes[0].id;
   P=DOC;S=dadosCao(DOC.caoAtual)}
@@ -553,7 +570,7 @@ function abrirApp(){
     setTimeout(subirPendentes,1500)},
     function(){MODO="local";abrirLocal("sem conexão")})}
 
-var aba="dia", sel=hoje(), semana=startOfWeek(hoje()), fimStrip=addDays(startOfWeek(hoje()),69), pdSel=null, provaSel=null, progSel=null;
+var aba="dia", sel=hoje(), semana=startOfWeek(hoje()), fimStrip=addDays(startOfWeek(hoje()),69), pdSel=null, provaSel=null, progSel=null, synSel=null, habSub=ler("habSub","synergy");
 
 function dia(d){var b=diaVazio(),x=S.days[d]||{};for(var k in x)b[k]=x[k];
   if(!b.slots)b.slots=[null,null,null];if(!b.human)b.human=[];return b}
@@ -592,7 +609,8 @@ function render(){
     '<button data-sheet="sincronia">Ligar agora</button></div>':"";
   document.getElementById("btnHoje").style.display=sel===hoje()?"none":"block";
   var t=document.querySelectorAll(".tab[data-tab]");
-  var abaN=(aba==="prova"||aba==="provadia")?"provas":(aba==="progtop"?"prog":aba);
+  var abaN=(aba==="prova"||aba==="provadia")?"provas":
+    ((aba==="prog"||aba==="progtop"||aba==="synergy"||aba==="synsala")?"hab":aba);
   for(var i=0;i<t.length;i++)t[i].className="tab"+(t[i].dataset.tab===abaN?" on":"")}
 
 function renderTop(){var h="",p=perfilAtual();
@@ -649,8 +667,11 @@ function renderMain(){var m=document.getElementById("main");pendentesFoto=[];
   else if(aba==="provas")m.innerHTML=viewProvas();
   else if(aba==="prova")m.innerHTML=viewProva();
   else if(aba==="pistas")m.innerHTML=viewBiblio();
-  else if(aba==="prog")m.innerHTML=viewProg();
+  else if(aba==="hab"){aba=habSub==="synergy"?"synergy":"prog";renderMain();return}
+  else if(aba==="prog")m.innerHTML=subHab()+viewProg();
   else if(aba==="progtop")m.innerHTML=viewProgTopico();
+  else if(aba==="synergy")m.innerHTML=subHab()+viewSynergy();
+  else if(aba==="synsala")m.innerHTML=viewSynSala();
   else if(aba==="provadia")m.innerHTML=viewProvaDia();
   else m.innerHTML=viewMais();
   if(pendentesFoto.length){var lista=pendentesFoto.slice();pendentesFoto=[];
@@ -675,7 +696,7 @@ function viewTodos(){var ev=eventoEm(sel);
       h+='<div class="row'+(s.done?" done":"")+'" style="border-color:'+(s.done?"var(--grid)":"var(--ink)")+'">'+
         '<button class="chk" data-tg2="'+c.id+'|'+j+'">✓</button>'+
         '<span class="rowmain" style="padding:10px 12px"><span class="rowt">'+esc(s.t)+'</span>'+
-        (s.d?'<span class="rowd">'+esc(s.d)+'</span>':"")+'</span></div>'+selosPassos(s)+miniaturas(s)}
+        (s.d?'<span class="rowd">'+esc(s.d)+'</span>':"")+'</span></div>'+selosSyn(s)+selosPassos(s)+miniaturas(s)}
     for(var j=0;j<hum.length;j++)
       h+='<p class="rowd" style="margin-top:6px"><b>Você:</b> '+esc(hum[j].t)+'</p>';
     h+='</div><button class="btn line" data-abrircao="'+c.id+'" style="border-style:solid;margin:12px 0 0">Abrir o dia do '+esc(c.nome)+'</button></div>'}
@@ -735,7 +756,7 @@ function viewDia(){var d=dia(sel),ev=eventoEm(sel),p=proxima();
     h+='<div class="row'+(s.done?" done":"")+'"><button class="chk" data-toggle="'+i+'">✓</button>'+
       '<button class="rowmain" data-slot="'+i+'"><span class="mono tiny" style="color:'+(extra?"var(--ring)":"var(--ink2)")+'">'+(extra?"+":i+1)+'</span> '+
       '<span class="rowt">'+esc(s.t)+'</span>'+(s.d?'<span class="rowd">'+esc(s.d)+'</span>':"")+'</button>'+
-      '<button class="del" data-limpa="'+i+'">×</button></div>'+selosPassos(s)+miniaturas(s)}
+      '<button class="del" data-limpa="'+i+'">×</button></div>'+selosSyn(s)+selosPassos(s)+miniaturas(s)}
   h+='<button class="btn green" data-slot="'+Math.max(3,d.slots.length)+'">+ Treino extra para o Link</button>';
 
   h+='<p class="tiny mono">Você</p>';
@@ -745,14 +766,16 @@ function viewDia(){var d=dia(sel),ev=eventoEm(sel),p=proxima();
   h+='<button class="btn" data-sheet="humano">+ Adicionar tarefa sua</button>';
   h+='<div class="flexrow"><button class="btn line" data-sheet="copiar" style="flex:1">Copiar dia para…</button>'+
      '<button class="btn line" id="limpaDia" style="flex:0 0 100px;border-style:solid">Limpar</button></div>'+
-     '<button class="btn line" id="imprimirDia" style="border-style:solid">Imprimir este dia</button>';
+     '<div class="flexrow"><button class="btn line" id="imprimirDia" style="flex:1;margin:0;border-style:solid">Imprimir o dia</button>'+
+     '<button class="btn line" data-tab="semana" style="flex:1;margin:0;border-style:solid">Ver a semana</button></div>';
   h+='<p class="tiny mono">Como foi</p><textarea id="notaDia" rows="3" placeholder="O que funcionou, o que quebrou, o que ajustar.">'+esc(d.nota)+'</textarea>';
   h+=btnSalvar();
   return h}
 
 function viewSemana(){var dias=[];for(var i=0;i<7;i++)dias.push(addDays(semana,i));
   var metas=S.metasSemana[semana]||[];
-  var h='<div class="card dark"><div style="display:flex;align-items:center;justify-content:space-between">'+
+  var h='<button class="btn line" data-tab="dia" style="border-style:solid;text-align:left;margin-bottom:12px">\u2039 Voltar ao dia</button>'+
+   '<div class="card dark"><div style="display:flex;align-items:center;justify-content:space-between">'+
    '<button class="disp" id="semAnt" style="color:var(--white);font-size:24px;padding:0 10px">‹</button>'+
    '<div style="text-align:center"><p class="tiny mono" style="color:var(--zone);margin:0">Semana</p>'+
    '<div class="disp" style="font-size:22px;line-height:1.1">'+rot(semana)+' – '+rot(addDays(semana,6))+'</div></div>'+
@@ -866,6 +889,12 @@ function topById(id){var p=DOC.prog||[],i;for(i=0;i<p.length;i++)if(p[i].id===id
 function etapaById(tid,eid){var t=topById(tid);if(!t)return null;
   for(var i=0;i<t.itens.length;i++)if(t.itens[i].id===eid)return t.itens[i];return null}
 
+function subHab(){
+  return '<div class="subab">'+
+    '<button class="sab'+(aba==="synergy"?" on":"")+'" data-sub="synergy">Synergy</button>'+
+    '<button class="sab'+(aba==="prog"?" on":"")+'" data-sub="prog">Minhas progressões</button>'+
+    '</div>'}
+
 function viewProg(){var p=DOC.prog||[];
   var h='<div class="card"><div class="disp" style="font-size:26px;line-height:1">Progressão</div>'+
    '<p style="font-size:13px;color:var(--ink2);margin:6px 0 0">Cada tópico guarda as etapas na ordem em que você treina. Marque em que ponto está e use essas etapas ao montar o dia.</p></div>'+
@@ -887,7 +916,7 @@ function viewProg(){var p=DOC.prog||[];
 
 function viewProgTopico(){var t=topById(progSel);if(!t){aba="prog";return viewProg()}
   var it=t.itens||[];
-  var h='<button class="btn line" data-tab="prog" style="border-style:solid;text-align:left;margin-bottom:12px">‹ Todos os tópicos</button>'+
+  var h='<button class="btn line" data-tab="prog" style="border-style:solid;text-align:left;margin-bottom:12px">\u2039 Todos os tópicos</button>'+
    '<div class="card"><div style="display:flex;justify-content:space-between;gap:10px;align-items:baseline">'+
    '<div class="disp" style="font-size:24px;line-height:1">'+esc(t.nome)+'</div>'+
    '<button class="mono tiny" data-edittopico="'+t.id+'">editar</button></div>'+
@@ -908,6 +937,72 @@ function viewProgTopico(){var t=topById(progSel);if(!t){aba="prog";return viewPr
   h+='<button class="btn" data-addetapa="'+t.id+'">+ Adicionar etapa</button>';
   h+='<p class="tiny mono" style="margin-top:10px">Toque no selo para avançar o nível: a fazer → começando → treinando → firme.</p>';
   h+='<button class="btn" data-deltopico="'+t.id+'" style="border:none;color:var(--flag)">Apagar tópico</button>';
+  return h}
+
+/* ---------- Synergy (Handling360) ---------- */
+var SYN_CAT={"c":[["essentials","Essentials","lesson-",[["ItsYerChoice","Synergy Checkpoint – Stages of Learning","Spotlights (Location Specific Reinforcement Markers)","Hand Targets"],["Driving Lines and Chase the Squirrel","Drive to the Napping Squirrel","Focus Forward Foundations","Crate Games for Agility"],["Spotlights with Toys","Chase the Hidden Squirrel","Growing Crate Games","Building Value for Focus Forward","Hand Target Tugs"],["Spotlights with Food","This or That Foundations","Hidden Squirrel with a Blind Cross","Spotlighting This or That with Toys and Food","Hand Targets with a Plank","Reinforcement Zone Foundations","Vito’s Game for Agility"],["Food Spotlights with This or That","Hidden Squirrel in a Circle","Crate Games with Distractions","Growing Reinforcement Zone"]]],["the-compass","The Compass","compass-lesson-",[["Can You Turn in a Box?","Synergy Checkpoint – Screw Up Cookies & Alternate Behaviors","Plank Play for Agility Success"],["More Plank Play for Agility","Chase the Squirrel Around a Cone","Wrap Around the Cone","Focus Forward with a Jump"],["Plank Play Progression with Pivots","Synergy Checkpoint – Start Line Reinforcement Process","Driven Squirrel Chasing Around a Cone","Progressing This or That with Motion","Introducing Double Crate Games"],["Jump in Extension","Circle Work","Outside Circle Handling","Puppy Stretches for Agility Dogs","Advancing Plank Play"],["Growing Focus Forward","This or That with Toy Distraction","Focus Forward Cue + Obstacle Cue Combo","Reverse Retrieve","Growing Cone Wrapping from a Crate"]]],["dynamics","Dynamics","dynamics-lesson-",[["Mastering Front Cross Mechanics","Front Cross with Outside Circles","Introducing the Tunnel with Vito’s Game","Growing Distance to Cone Wraps","This or That with Cone and Crate"],["Inside and Outside Circles Combo","Driving Lines and Handling with Double Crate Games","Front Crosses with 2 Napping Squirrels","Bypass with Hand Target"],["Tight Turn Directionals","Napping Squirrels with Post Turns and Circles","Double Crate Games with Distractions","Wrap Around Your Legs","Tunnel Entries & Straight Exits with Vito’s Game"],["Around the Clock with a Tunnel","Advancing the Napping Squirrel","Double Crate Games with Cues and Tight Turns","Taking Your Tight Turn Directionals Around the Clock"],["This or That with a Tunnel","Anti-Flick Away Games","Synergy Checkpoint – Proper Props","Tight Turn Directionals Progression (Using Our Cues)","Growing Bypass with Crate Games"]]],["cones-and-cues","Cones & Cues","cones-cues-lesson-",[["Growing Understanding of Deceleration vs Driving Ahead","This or That – Cone and Toy","Wrapping the Cone Without Touching","Bypass Progressions with a Tunnel"],["Introduction to Layering","Send n Go’s with All of the Turns","This or That – Advanced Level Cone and Crate","This or That – Cone and Tunnel"],["Introducing Soft Turns with Vito’s Game","Frontside Tight Turns Pushing the Line","Advanced Double Crate Games – Opportunity Alley","This or That – Tight Turns vs Extension","This or That – Left, Right and Jump"],["Growing Soft Turns","Adding Motion to Directionals on the Flat","Growing Handling to Two Cones and a Crate","This or That – Tunnel and Chute","Layering with Obstacles"],["Inside Slices","This or That – Frontside Verbal Overrides and Lead Changes","Frontside Proofing and Lead Leg Changes","Pressure on the Line and Lead Changes"]]],["1-jump-1-line","1 Jump 1 Line","jump-line-lesson-",[["Synergy Check Point – Front Side Cues","Front Cross on a Jump","Blind Cross Foundations","This or That – Extension to Collection","Inside Slices with a Jump"],["Collection into Handler","Inside Slice Progression","This or That – Tunnel vs Tight Turn Directional","This or That – Tunnel vs Jump in Extension"],["Front Crosses and Different Turns","This or That – Inside Slice vs Drive to Toy","Front Cross Commitment","Harder Choices for Inside Slices"],["This or That – Layering by Driving the Line vs Inside Slice","This or That – Tunnel vs Inside Slice","Blind Cross Commitment","Growing Your Inside Slices"],["This or That – Tunnel with Inside Slice Progressions","This or That – Jump, Turn, Inside Slice or Toy","Jump in Extension with Rear Cross or Pull Away"]]],["backside-boss","Backside Boss","backside-boss-lesson-",[["Synergy Checkpoint – Backside Directionals","Backside Take-Off Point","Backside Slice Foundations"],["Foundational Backside Slice Medley","Backside Slices with Blinds","Timing for Sequences with Blind Crosses"],["Backside Wrap Introduction","This or That – Extension and Turns with Jump and Tunnel"],["This or That – Same Direction Backside vs Frontside Wraps","This or That – Same Wing Backside vs Frontside Wraps","This or That – Backside Wraps Both Sides","This or That – Backside Wraps with Cone","More This or That – Extension and Turns with Jump and Tunnel"],["Backside Wrap Discriminations","Progress Backside Wraps Medley","This or That – Backside Wraps vs Jump in Extension","Mastering This or That – Extension and Turns with Jump and Tunnel"]]],["trust-the-send","Trust the Send","trust-the-send-lesson-",[["Soft Turn Directionals Introduction","Mastering Front Cross Mechanics with Jumps","S-Line Tunnel","Backside Wraps from Take-Off Side","This or That – Tunnel vs Backside Wrap"],["This or That – Soft Turn Directionals vs Other Frontside Cues","Distance Send to One Jump","Broken Line Tunnel","Inside Slice Send n Go","Bypass Medley – Tunnel with 2 Cones"],["Growing Soft Turn Directionals","Bypass Medley – Jump with Two Cones","Front Cross Out of Tunnel","Blind Cross Out of Tunnel","Inside Slice with Front Cross and Blind Cross"],["Adding Complexity to Soft Turn Directionals","This or That – Bypass Progression","Combining Front and Blind Crosses and Inside Slices","Blending Tight Turns, Inside Slices and Backside Directionals","Mixing up Extension, Tight Turns and Backside Slices"],["Soft Turn Directionals – Confidence Building","This or That – Soft Turn Directional Medleys","Layering with Jumps and Sequencing","Growing Send to One Jump using Soft Turn Directionals","Refining Handling Variations with Backside Directionals and Inside Slices"]]],["language-of-lines","Language of Lines","language-of-lines-lesson-",[["This or That – Jump in Extension or Soft Turns","This or That – Jump in Extension or Soft Turn Options","Trust the Send – Left and Right"],["Synergy Checkpoint – Deciding on Jump Cues","Setting Lines for Handling Options","Measuring Lines for Sequences with Handling Options","Timing of Cues and Body Mechanics to Support Lines in a Sequence"],["Synergy Checkpoint – Lead Out Mechanics","Lines for Layering, Backsides or Bypass","Jumps and a Tunnel – Front, Blind or Rear Cross","This or That – Same Cue Different Handling (Tunnel or Backside)","Jumps and a Tunnel – Slices With or Without a Blind Cross"],["Inside Slices and Backside Directionals","Frontsides vs Backsides and Lead Leg Changes out of the Tunnel","This or That – Frontside or Backside"],["Inside and Backside Slices with Layering","Layering Backside Directional Wraps","Layering with Extension, Soft Turn or Backsides Slice"]]],["smart-turns-simple-paths","Smart Turns, Simple Paths","smart-turns-simple-paths-lesson-",[["Backside Slices and Wraps","This or That – Frontside Jump or Tunnel","Which Backside Line?"],["A Row of Serpentines","A Row of Backside Slices","A Row of Inside Slices"],["Which Line is Fastest?","What is Your Number?","Lines to Backside Slices"],["This or That – Collection and Extension","This or That – Backside Slice or Tunnel","This or That – Bypass and Backside Directionals"],["This or That – Tunnel and Jump","Handling Options – From Ahead or Behind","Turns out of Tunnels"]]],["showing-off","Showing Off","showing-off-lesson-",[["Showing Off 1 – Sequence 01 – #1 to #15","Showing Off 1 – Sequence 02 – #15 to #31","Showing Off 1 – Challenge"],["Showing Off 2 – Sequence 01 – #1 to #15","Showing Off 2 – Sequence 02 – #14 to #34","Showing Off 2 – Challenge"],["Showing Off 3 – Sequence 01 – #1 to #15","Showing Off 3 – Sequence 02 – #16 to #33","Showing Off 3 – Challenge"],["Showing Off 4 – Sequence 01 – #1 to #15","Showing Off 4 – Sequence 02 – #16 to #30","Showing Off 4 – Challenge"],["Showing Off 5 – Sequence 01 – #1 to #12","Showing Off 5 – Sequence 02 – #12 to #26","Showing Off 5 – Challenge"]]]],"ex":{"Synergy Checkpoint – Screw Up Cookies & Alternate Behaviors":"synergy-checkpoint-screw-up-cookies-amp-alternate-behaviors","More Plank Play for Agility":"more-plank-play-for-agilty","Tunnel Entries & Straight Exits with Vito’s Game":"tunnel-entries-and-straight-exits-with-vitos-game","Tight Turn Directionals Progression (Using Our Cues)":"tight-turn-directionals-progression-using-cues","Layering with Jumps and Sequencing":"layering-with-jumps-and-sequencing-2"}};
+function synSlug(s){var e=SYN_CAT.ex[s];if(e)return e;
+  return s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"")
+    .replace(/[–—]/g,"-").replace(/['’]/g,"").replace(/[^a-z0-9]+/g,"-")
+    .replace(/^-+|-+$/g,"").replace(/-+/g,"-")}
+function synUrl(ci,li,t){var c=SYN_CAT.c[ci];
+  return "https://synergy.handling360.com/classrooms/"+c[0]+"/lessons/"+c[2]+pad(li+1)+"/topic/"+synSlug(t)+"/"}
+function synNome(id){var p=String(id).split(".");
+  try{return SYN_CAT.c[+p[0]][3][+p[1]][+p[2]]}catch(e){return ""}}
+function synSala(id){var p=String(id).split(".");
+  try{return SYN_CAT.c[+p[0]][1]}catch(e){return ""}}
+function synDias(id){var out=[],dt;
+  for(dt in S.days){var sl=(S.days[dt]||{}).slots||[];
+    for(var i=0;i<sl.length;i++)if(sl[i]&&sl[i].syn&&sl[i].syn.indexOf(id)>=0){out.push(dt);break}}
+  return out.sort()}
+function synId(ci,li,ti){return ci+"."+li+"."+ti}
+function synOk(id){return !!(S.synOk&&S.synOk[id])}
+function synSetOk(id,v){if(!S.synOk)S.synOk={};if(v)S.synOk[id]=1;else delete S.synOk[id];marcar()}
+function synNota(id){return (S.synNota&&S.synNota[id])||""}
+function synContaSala(ci){var c=SYN_CAT.c[ci],f=0,t=0;
+  for(var li=0;li<c[3].length;li++)for(var ti=0;ti<c[3][li].length;ti++){t++;if(synOk(synId(ci,li,ti)))f++}
+  return [f,t]}
+
+function viewSynergy(){
+  var h='<div class="card"><div class="disp" style="font-size:24px;line-height:1.05">Synergy</div>'+
+   '<p style="font-size:13px;color:var(--ink2);margin:6px 0 0">Os classrooms do Handling360, na ordem do site. O que você marcar vale para o '+esc(nomeCao(P.caoAtual))+' — cada cão tem o seu progresso.</p></div>';
+  var tf=0,tt=0,i;
+  for(i=0;i<SYN_CAT.c.length;i++){var r=synContaSala(i);tf+=r[0];tt+=r[1]}
+  var pg=tt?Math.round(tf/tt*100):0;
+  h+='<div class="card" style="border-color:var(--grid)">'+
+    '<div style="display:flex;justify-content:space-between;align-items:baseline">'+
+    '<span class="rowt" style="font-size:15px">Curso inteiro</span>'+
+    '<span class="mono tiny">'+tf+' de '+tt+'</span></div>'+
+    '<div class="bar'+(pg>=100?" full":"")+'" style="margin-top:7px"><i style="width:'+pg+'%;background:'+(pg>=100?"var(--ring)":"var(--h1)")+'"></i></div></div>';
+  for(i=0;i<SYN_CAT.c.length;i++){var c=SYN_CAT.c[i],r2=synContaSala(i);
+    var pct=r2[1]?Math.round(r2[0]/r2[1]*100):0,prox=null;
+    for(var li=0;li<c[3].length&&!prox;li++)for(var ti=0;ti<c[3][li].length&&!prox;ti++)
+      if(!synOk(synId(i,li,ti)))prox=c[3][li][ti];
+    h+='<button class="daylist" data-synsala="'+i+'" style="flex-direction:column;align-items:stretch;gap:7px">'+
+      '<span style="display:flex;justify-content:space-between;align-items:baseline;gap:8px">'+
+      '<span class="rowt" style="font-size:17px">'+esc(c[1])+'</span>'+
+      '<span class="mono tiny">'+r2[0]+'/'+r2[1]+'</span></span>'+
+      '<span class="bar'+(pct>=100?" full":"")+'" style="display:block"><i style="display:block;height:100%;width:'+pct+'%;background:'+(pct>=100?"var(--ring)":"var(--h1)")+'"></i></span>'+
+      (prox?'<span class="rowd">próximo: '+esc(prox)+'</span>':'<span class="rowd">classroom concluído</span>')+
+      '</button>'}
+  return h}
+
+function viewSynSala(){var ci=synSel;if(ci==null||!SYN_CAT.c[ci]){aba="synergy";return subHab()+viewSynergy()}
+  var c=SYN_CAT.c[ci],r=synContaSala(ci);
+  var h='<button class="btn line" data-tab="synergy" style="border-style:solid;text-align:left;margin-bottom:12px">‹ Todos os classrooms</button>'+
+   '<div class="card"><div class="disp" style="font-size:22px;line-height:1.1">'+esc(c[1])+'</div>'+
+   '<p class="tiny" style="margin:6px 0 0">'+r[0]+' de '+r[1]+' feitos com o '+esc(nomeCao(P.caoAtual))+'</p></div>';
+  for(var li=0;li<c[3].length;li++){var it=c[3][li],f=0;
+    for(var ti=0;ti<it.length;ti++)if(synOk(synId(ci,li,ti)))f++;
+    h+='<div style="display:flex;justify-content:space-between;align-items:baseline;margin:16px 0 7px">'+
+      '<span class="tiny">Lesson '+pad(li+1)+'</span>'+
+      '<span class="mono tiny">'+f+'/'+it.length+'</span></div>';
+    for(var ti=0;ti<it.length;ti++){var id=synId(ci,li,ti),ok=synOk(id),nt=synNota(id);
+      h+='<div class="row'+(ok?" done":"")+'" style="border-color:'+(ok?"var(--grid)":"var(--ink)")+'">'+
+        '<button class="chk" data-syntg="'+id+'">✓</button>'+
+        '<button class="rowmain" data-synex="'+id+'">'+
+        '<span class="rowt" style="font-size:14.5px">'+esc(it[ti])+'</span>'+
+        (nt?'<span class="rowd">'+esc(nt)+'</span>':"")+'</button></div>'}}
   return h}
 
 /* ---------- biblioteca de pistas ---------- */
@@ -1016,7 +1111,7 @@ function blocoDia(dt){var d=dia(dt),ev=eventoEm(dt),h="";
   var n=0;
   for(var i=0;i<d.slots.length;i++){var s=d.slots[i];if(!s)continue;n++;
     h+='<div class="pex"><span class="box"></span><span><b>'+esc(s.t)+'</b>'+
-       textoPassos(s)+(s.d?'<span class="pcrit">'+esc(s.d)+'</span>':"")+'</span></div>'}
+       textoSyn(s)+textoPassos(s)+(s.d?'<span class="pcrit">'+esc(s.d)+'</span>':"")+'</span></div>'}
   if(!n)for(var i=0;i<3;i++)h+='<div class="pex"><span class="box"></span><span style="flex:1"><span class="plinhas" style="display:block"></span></span></div>';
   for(var i=0;i<d.human.length;i++)
     h+='<div class="pex"><span class="box"></span><span><b>Você:</b> '+esc(d.human[i].t)+'</span></div>';
@@ -1031,7 +1126,7 @@ function imprimirTodos(){var h='<h2>'+DOW[dowOf(sel)]+' · '+rot(sel)+'</h2><p c
       (d.tipo?'<span class="ptag">'+TIPOS[d.tipo].l+'</span>':"")+'</div>';
     for(var j=0;j<slots.length;j++){var s=slots[j];if(!s)continue;n++;
       h+='<div class="pex"><span class="box"></span><span><b>'+esc(s.t)+'</b>'+
-         textoPassos(s)+(s.d?'<span class="pcrit">'+esc(s.d)+'</span>':"")+'</span></div>'}
+         textoSyn(s)+textoPassos(s)+(s.d?'<span class="pcrit">'+esc(s.d)+'</span>':"")+'</span></div>'}
     if(!n)for(var j=0;j<3;j++)h+='<div class="pex"><span class="box"></span><span style="flex:1"><span class="plinhas" style="display:block"></span></span></div>';
     for(var j=0;j<hum.length;j++)h+='<div class="pex"><span class="box"></span><span><b>Você:</b> '+esc(hum[j].t)+'</span></div>';
     h+='</div>'}
@@ -1096,7 +1191,7 @@ function abrir(modo,extra){ctx=extra||{};ctx.modo=modo;
     pdItem:ctx.campo==="grandes"?"Meta grande":"Micro meta",pista:ctx.pi?"Editar pista":"Nova pista",
     cao:ctx.cao?"Editar cão":"Novo cão",foto:ctx.foto?"Editar foto":"Guardar foto",
     escolhe:"Escolher das Pistas",sincronia:"Sincronia",
-    objetivos:"Objetivos",topico:ctx.top?"Editar tópico":"Novo tópico",etapa:ctx.et?"Editar etapa":"Nova etapa",
+    objetivos:"Objetivos",synex:"Exercício do Synergy",synpick:"Escolher do Synergy",topico:ctx.top?"Editar tópico":"Novo tópico",etapa:ctx.et?"Editar etapa":"Nova etapa",
     passos:"Etapas da progressão"}[modo];
   var h='<div class="sheethead"><div class="disp" style="font-size:22px">'+t+'</div><button class="disp" id="fecha" style="font-size:24px;color:var(--ink2)">×</button></div>';
   if(modo==="slot"){var s=ctx.sl||{t:"",tag:"outro",d:"",done:false};
@@ -1119,6 +1214,16 @@ function abrir(modo,extra){ctx=extra||{};ctx.modo=modo;
       h+='</div>'}
     h+='<button class="btn line" id="pickPasso" style="border-style:solid;margin-bottom:12px">'+
       (pss.length?"Trocar as etapas":"Escolher da progressão")+'</button>';
+    var syl=ctx.syn||(s.syn?s.syn.slice():[]);ctx.syn=syl;
+    h+='<p class="tiny" style="margin-top:4px">Synergy</p>';
+    if(syl.length){h+='<div style="margin-bottom:6px">';
+      for(var q=0;q<syl.length;q++){var nm2=synNome(syl[q]);if(!nm2)continue;
+        h+='<span class="chip on" style="background:var(--white);color:var(--ink);border-color:var(--h1)">'+
+          '<i class="niv" style="background:'+(synOk(syl[q])?"var(--h1)":"transparent")+';border-color:var(--h1)"></i>'+
+          esc(nm2)+'</span>'}
+      h+='</div>'}
+    h+='<button class="btn line" id="pickSyn" style="border-style:solid;margin-bottom:12px">'+
+      (syl.length?"Trocar os exercícios":"Escolher do Synergy")+'</button>';
     h+='<p class="tiny mono">Fotos</p>';
     if(fts.length){h+='<div class="tiras">';
       for(var q=0;q<fts.length;q++){var u=urlFoto(fts[q]);
@@ -1180,6 +1285,46 @@ function abrir(modo,extra){ctx=extra||{};ctx.modo=modo;
       '<input type="text" id="objN" placeholder="Ex: zerar pistas e passar de grau no 1º semestre" style="flex:1">'+
       '<button class="btn line" id="addObj" style="flex:0 0 78px;margin:0;border-style:solid">Incluir</button></div>'+
       '<button class="btn solid" id="okObj" style="margin-top:14px">Pronto</button>'}
+  else if(modo==="synpick"){var selS=ctx.syn||[],bq=(ctx.q||"").toLowerCase();
+    h+='<input type="text" id="sqB" value="'+esc(ctx.q||"")+'" placeholder="Buscar exercício" style="margin-bottom:10px">';
+    if(selS.length){h+='<div style="margin-bottom:10px">';
+      for(var q=0;q<selS.length;q++){var nmS=synNome(selS[q]);if(!nmS)continue;
+        h+='<button class="chip on" data-synpk="'+selS[q]+'" style="background:var(--h1);border-color:var(--h1)">'+esc(nmS)+' ×</button>'}
+      h+='</div>'}
+    if(!bq){h+='<div style="margin-bottom:10px">';
+      for(var q=0;q<SYN_CAT.c.length;q++){var onc=(ctx.sala===q);
+        h+='<button class="chip'+(onc?" on":"")+'" data-synsalapk="'+q+'"'+(onc?' style="background:var(--h1);border-color:var(--h1)"':'')+'>'+esc(SYN_CAT.c[q][1])+'</button>'}
+      h+='</div>'}
+    var achou=0;
+    for(var ci2=0;ci2<SYN_CAT.c.length;ci2++){
+      if(!bq&&ctx.sala!==ci2)continue;
+      var cc=SYN_CAT.c[ci2],bloco="";
+      for(var li2=0;li2<cc[3].length;li2++)for(var ti2=0;ti2<cc[3][li2].length;ti2++){
+        var nm3=cc[3][li2][ti2];
+        if(bq&&nm3.toLowerCase().indexOf(bq)<0)continue;
+        var idS=synId(ci2,li2,ti2),onS=selS.indexOf(idS)>=0;achou++;
+        bloco+='<div class="row" style="border-color:'+(onS?"var(--h1)":"var(--grid)")+'">'+
+          '<button class="chk" data-synpk="'+idS+'" style="'+(onS?"background:var(--h1);border-color:var(--h1);color:#fff":"")+'">✓</button>'+
+          '<span class="rowmain" style="padding:9px 12px"><span class="rowt" style="font-size:14px">'+esc(nm3)+'</span>'+
+          '<span class="rowd">'+(bq?esc(cc[1])+" · ":"")+'Lesson '+pad(li2+1)+(synOk(idS)?" · já feito":"")+'</span></span></div>'}
+      if(bloco){if(bq)h+='<p class="tiny" style="margin-top:12px">'+esc(cc[1])+'</p>';h+=bloco}}
+    if(!achou)h+='<p style="font-size:13px;color:var(--ink2)">'+(bq?"Nada com esse nome.":"Escolha um classroom acima, ou busque pelo nome.")+'</p>';
+    h+='<button class="btn solid" id="okSynPick" style="margin-top:14px">Pronto</button>'}
+  else if(modo==="synex"){var pr=ctx.id.split("."),ci=+pr[0],li=+pr[1],ti=+pr[2];
+    var nome=SYN_CAT.c[ci][3][li][ti],ok=synOk(ctx.id);
+    h+='<p class="tiny">'+esc(SYN_CAT.c[ci][1])+' \u00b7 Lesson '+pad(li+1)+'</p>'+
+      '<div class="disp" style="font-size:20px;line-height:1.15;margin:4px 0 12px">'+esc(nome)+'</div>'+
+      '<a class="btn line" href="'+synUrl(ci,li,nome)+'" target="_blank" rel="noopener" '+
+      'style="border-style:solid;text-decoration:none;display:block">Abrir no Synergy (vídeo e PDF)</a>'+
+      (function(){var ds=synDias(ctx.id);if(!ds.length)return "";
+        var ult=ds.slice(-4).reverse().map(function(x){return rot(x)});
+        return '<p class="tiny" style="margin-top:14px">Treinado com o '+esc(nomeCao(P.caoAtual))+'</p>'+
+          '<p style="font-size:13px;color:var(--ink2);margin:4px 0 0">'+ds.length+' vez(es) \u00b7 '+
+          esc(ult.join(", "))+(ds.length>4?"…":"")+'</p>'})()+
+      '<label class="f"><span class="tiny">Minhas anotações</span>'+
+      '<textarea id="snO" rows="5" placeholder="Como foi com o '+esc(nomeCao(P.caoAtual))+', o que ajustar, em que etapa está.">'+esc(synNota(ctx.id))+'</textarea></label>'+
+      '<button class="btn solid" id="okSynNota" style="margin-top:14px">Salvar anotação</button>'+
+      '<button class="btn line" data-syntg="'+ctx.id+'" style="border-style:solid">'+(ok?"Desmarcar":"Marcar como feito")+'</button>'}
   else if(modo==="topico"){var tp=ctx.top||{nome:"",nota:""};
     h+='<label class="f"><span class="tiny mono">Tópico</span><input type="text" id="tpN" value="'+esc(tp.nome)+'" placeholder="Ex: Backside directionals"></label>'+
       '<label class="f"><span class="tiny mono">Observações</span><textarea id="tpO" rows="3" placeholder="O que esse bloco trabalha, critério geral.">'+esc(tp.nota)+'</textarea></label>'+
@@ -1246,6 +1391,7 @@ document.addEventListener("click",function(e){
 
   if(ds.goto){sel=ds.goto;semana=startOfWeek(sel);aba="dia";render();return}
   if(ds.tab){aba=ds.tab;render();return}
+  if(ds.sub){habSub=ds.sub;grav("habSub",ds.sub);aba=ds.sub;render();return}
   if(id==="btnHoje"){sel=hoje();semana=startOfWeek(sel);aba="dia";render();return}
   if(id==="maisSem"){fimStrip=addDays(fimStrip,28);renderStrip();return}
   if(id==="semAnt"){semana=addDays(semana,-7);renderMain();return}
@@ -1279,7 +1425,8 @@ document.addEventListener("click",function(e){
   if(id==="okSlot"){var t=document.getElementById("fT").value.trim();if(!t)return;
     var d=dia(sel),sl=d.slots.slice();while(sl.length<=ctx.n)sl.push(null);
     sl[ctx.n]={t:t,tag:document.getElementById("fTag").value,d:document.getElementById("fD").value,
-      done:ctx.sl?ctx.sl.done:false,fotos:(ctx.fotos||[]).slice(),passos:(ctx.passos||[]).slice()};
+      done:ctx.sl?ctx.sl.done:false,fotos:(ctx.fotos||[]).slice(),passos:(ctx.passos||[]).slice(),
+      syn:(ctx.syn||[]).slice()};
     setDia(sel,{slots:sl});fechar();render();aviso("Entrada salva");return}
   if(id==="okHum"){var t=document.getElementById("fH").value.trim();if(!t)return;
     var d=dia(sel);setDia(sel,{human:d.human.concat([{id:uid(),t:t,done:false}])});fechar();render();return}
@@ -1318,6 +1465,21 @@ document.addEventListener("click",function(e){
   if(id==="imprimirTodos"){imprimirTodos();return}
   if(ds.salvar){salvarAgora();return}
   if(ds.objs){abrir("objetivos",{cid:ds.objs});return}
+  if(ds.synsala){synSel=+ds.synsala;aba="synsala";render();return}
+  if(id==="pickSyn"){abrir("synpick",{n:ctx.n,sl:rascunhoSlot(),fotos:(ctx.fotos||[]).slice(),
+    passos:(ctx.passos||[]).slice(),syn:(ctx.syn||[]).slice(),sala:null,q:""});return}
+  if(ds.synsalapk){ctx.sala=(ctx.sala===+ds.synsalapk)?null:+ds.synsalapk;abrir("synpick",ctx);return}
+  if(ds.synpk){var sy=ctx.syn||[],ix=sy.indexOf(ds.synpk);
+    if(ix>=0)sy.splice(ix,1);else sy.push(ds.synpk);
+    ctx.syn=sy;ctx.q=(document.getElementById("sqB")||{}).value||ctx.q;abrir("synpick",ctx);return}
+  if(id==="okSynPick"){abrir("slot",{n:ctx.n,sl:ctx.sl,fotos:(ctx.fotos||[]).slice(),
+    passos:(ctx.passos||[]).slice(),syn:(ctx.syn||[]).slice()});return}
+  if(ds.syntg){synSetOk(ds.syntg,!synOk(ds.syntg));renderMain();return}
+  if(ds.synex){abrir("synex",{id:ds.synex});return}
+  if(id==="okSynNota"){var v=document.getElementById("snO").value;
+    if(!S.synNota)S.synNota={};
+    if(v.trim())S.synNota[ctx.id]=v;else delete S.synNota[ctx.id];
+    marcar();fechar();renderMain();aviso("Salvo");return}
   if(ds.objtg){var pr=ds.objtg.split("|"),cc=caoById(pr[0]);
     if(cc&&cc.objetivos)cc.objetivos.forEach(function(o){if(o.id===pr[1])o.feito=!o.feito});
     marcar();renderMain();return}
@@ -1362,18 +1524,18 @@ document.addEventListener("click",function(e){
     var tt3=topById(ctx.tid);
     if(tt3)tt3.itens=tt3.itens.filter(function(x){return x.id!==ctx.et.id});
     marcar();fechar();renderMain();return}
-  if(id==="pickPasso"){abrir("passos",{n:ctx.n,sl:rascunhoSlot(),fotos:(ctx.fotos||[]).slice(),passos:(ctx.passos||[]).slice()});return}
+  if(id==="pickPasso"){abrir("passos",{n:ctx.n,sl:rascunhoSlot(),fotos:(ctx.fotos||[]).slice(),passos:(ctx.passos||[]).slice(),syn:(ctx.syn||[]).slice()});return}
   if(ds.passo){var ps=ctx.passos||[],ip=ps.indexOf(ds.passo);
     if(ip>=0)ps.splice(ip,1);else ps.push(ds.passo);
-    ctx.passos=ps;abrir("passos",{n:ctx.n,sl:ctx.sl,fotos:ctx.fotos,passos:ps});return}
-  if(id==="okPassos"){abrir("slot",{n:ctx.n,sl:ctx.sl,fotos:(ctx.fotos||[]).slice(),passos:(ctx.passos||[]).slice()});return}
-  if(id==="pickFoto"){abrir("escolhe",{n:ctx.n,sl:rascunhoSlot(),fotos:(ctx.fotos||[]).slice(),passos:(ctx.passos||[]).slice()});return}
+    ctx.passos=ps;abrir("passos",{n:ctx.n,sl:ctx.sl,fotos:ctx.fotos,passos:ps,syn:ctx.syn});return}
+  if(id==="okPassos"){abrir("slot",{n:ctx.n,sl:ctx.sl,fotos:(ctx.fotos||[]).slice(),passos:(ctx.passos||[]).slice(),syn:(ctx.syn||[]).slice()});return}
+  if(id==="pickFoto"){abrir("escolhe",{n:ctx.n,sl:rascunhoSlot(),fotos:(ctx.fotos||[]).slice(),passos:(ctx.passos||[]).slice(),syn:(ctx.syn||[]).slice()});return}
   if(ds.marca){var ff=ctx.fotos||[],ix=ff.indexOf(ds.marca);
     if(ix>=0)ff.splice(ix,1);else ff.push(ds.marca);
-    ctx.fotos=ff;abrir("escolhe",{n:ctx.n,sl:ctx.sl,fotos:ff,passos:ctx.passos});return}
-  if(id==="okEscolhe"){abrir("slot",{n:ctx.n,sl:ctx.sl,fotos:(ctx.fotos||[]).slice(),passos:(ctx.passos||[]).slice()});return}
+    ctx.fotos=ff;abrir("escolhe",{n:ctx.n,sl:ctx.sl,fotos:ff,passos:ctx.passos,syn:ctx.syn});return}
+  if(id==="okEscolhe"){abrir("slot",{n:ctx.n,sl:ctx.sl,fotos:(ctx.fotos||[]).slice(),passos:(ctx.passos||[]).slice(),syn:(ctx.syn||[]).slice()});return}
   if(ds.tiradel){var ff2=(ctx.fotos||[]).filter(function(x){return x!==ds.tiradel});
-    abrir("slot",{n:ctx.n,sl:rascunhoSlot(),fotos:ff2,passos:(ctx.passos||[]).slice()});return}
+    abrir("slot",{n:ctx.n,sl:rascunhoSlot(),fotos:ff2,passos:(ctx.passos||[]).slice(),syn:(ctx.syn||[]).slice()});return}
   if(id==="novaFotoSlot"){document.getElementById("fotoSlotIn").click();return}
   if(ds.verfoto){abrirLupa(ds.verfoto);return}
   if(id==="addFoto"){document.getElementById("fotoIn").click();return}
@@ -1495,7 +1657,7 @@ document.addEventListener("change",function(e){
       function(){aviso("Não consegui ler essa imagem")});
     return}
   if(e.target.id==="fotoSlotIn"&&e.target.files[0]){var aq=e.target.files[0];e.target.value="";
-    var rasc=rascunhoSlot(),nn=ctx.n,jaF=(ctx.fotos||[]).slice(),jaP=(ctx.passos||[]).slice();
+    var rasc=rascunhoSlot(),nn=ctx.n,jaF=(ctx.fotos||[]).slice(),jaP=(ctx.passos||[]).slice(),jaS=(ctx.syn||[]).slice();
     aviso("Preparando a foto…");
     encolher(aq,1600).then(function(blob){
       var nid="f"+Date.now()+uid();
@@ -1503,7 +1665,7 @@ document.addEventListener("change",function(e){
         try{urlsFoto[nid]=URL.createObjectURL(blob)}catch(e){}
         DOC.biblio=(DOC.biblio||[]).concat([{id:nid,titulo:rasc.t||"Foto do treino",
           tags:["treino"],nota:"",data:sel}]);marcar();
-        jaF.push(nid);abrir("slot",{n:nn,sl:rasc,fotos:jaF,passos:jaP});
+        jaF.push(nid);abrir("slot",{n:nn,sl:rasc,fotos:jaF,passos:jaP,syn:jaS});
         subirFoto(nid,blob).then(function(u){
           if(u){var alvo=bibItem(nid);if(alvo){alvo.url=u;marcar()}}},function(){})})}).catch(function(e){
       aviso("Não deu certo");
@@ -1529,6 +1691,9 @@ document.addEventListener("change",function(e){
 });
 
 document.addEventListener("input",function(e){
+  if(e.target.id==="sqB"){ctx.q=e.target.value;var cur0=e.target.selectionStart;
+    abrir("synpick",ctx);var nv0=document.getElementById("sqB");
+    if(nv0){nv0.focus();try{nv0.setSelectionRange(cur0,cur0)}catch(x){}}return}
   if(e.target.id==="buscaBib"){buscaBib=e.target.value;
     var cur=e.target.selectionStart;renderMain();
     var nv=document.getElementById("buscaBib");
