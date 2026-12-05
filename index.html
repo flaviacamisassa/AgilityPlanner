@@ -175,6 +175,23 @@ label.f{display:block;margin-top:10px}
 .etqed button{font-size:11px;border:1.5px solid var(--ink);border-radius:99px;padding:4px 9px;
   background:var(--white);color:var(--ink)}
 .tiras{display:flex;gap:8px;flex-wrap:wrap}
+.estr{display:inline-flex;gap:1px;line-height:1;vertical-align:middle}
+.estr i,.estr button{font-style:normal;font-size:14px;color:var(--grid);border:0;background:0;padding:0;line-height:1}
+.estr .on{color:#E0A80D}
+.estr.ed button{font-size:30px;padding:0 3px;cursor:pointer}
+.linx{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:-2px 0 8px 42px}
+.linx .etqb{font-size:10.5px;font-weight:600;text-transform:uppercase;letter-spacing:.03em;
+  border:1px solid;border-radius:99px;padding:2px 8px;background:transparent;cursor:pointer}
+.linx .vid{font-size:11px;font-weight:600;color:var(--flag);text-decoration:none;border:1px solid var(--flag);
+  border-radius:99px;padding:2px 8px}
+.micb{border:1.5px solid var(--ink);background:var(--white);color:var(--ink);border-radius:99px;
+  padding:4px 11px;font-size:11.5px;font-weight:600;cursor:pointer;margin-left:auto}
+.micb.rec{background:var(--flag);color:#fff;border-color:var(--flag)}
+.hitem{display:flex;flex-direction:column;align-items:flex-start;gap:3px;width:100%;text-align:left;
+  border:1px solid var(--grid);border-radius:9px;background:var(--white);padding:9px 11px;margin-bottom:6px;cursor:pointer}
+.hitem:hover{border-color:var(--ink)}
+.rotx{display:flex;align-items:center;gap:8px;margin:14px 0 6px}
+.rotx p{margin:0}
 .tira{position:relative;display:block;width:84px}
 .tira img{width:84px;height:62px;object-fit:cover;border-radius:6px;display:block;border:1.5px solid var(--grid)}
 .tirax{position:absolute;top:-6px;right:-6px;width:22px;height:22px;border-radius:99px;background:var(--flag);
@@ -363,6 +380,90 @@ function etqHTML(lista,escuro){var h="",i;if(!lista||!lista.length)return "";
 function tagsDe(f){if(!f)return [];
   if(f.tags&&f.tags.length)return f.tags;
   return f.tag?[f.tag]:[]}
+
+/* ---------- etiquetas, estrelas e busca nos treinos ---------- */
+function etqSlot(s){return (s&&s.etq&&s.etq.length)?s.etq:[]}
+function todasEtqTreino(){var m={},out=[],k,j,i;
+  for(k in S.days){var sl=S.days[k].slots||[];
+    for(j=0;j<sl.length;j++){var e=etqSlot(sl[j]);for(i=0;i<e.length;i++)m[e[i]]=1}}
+  for(k in m)out.push(k);out.sort();return out}
+function estrHTML(n,ed){var h='<span class="estr'+(ed?" ed":"")+'">',i;
+  for(i=1;i<=5;i++)h+=ed?('<button data-estrela="'+i+'" class="'+(i<=n?"on":"")+'">\u2605</button>')
+    :('<i class="'+(i<=n?"on":"")+'">\u2605</i>');
+  return h+'</span>'}
+function nomesLig(s){var out=[],i;var ps=s.passos||[];
+  for(i=0;i<ps.length;i++){var pr=ps[i].split("|"),ee=etapaById(pr[0],pr[1]),tt=topById(pr[0]);
+    if(tt)out.push(tt.nome);if(ee)out.push(ee.t)}
+  var sy=s.syn||[];
+  for(i=0;i<sy.length;i++){var nm=synNome(sy[i]);if(nm)out.push(nm)}
+  var ft=s.fit||[];
+  for(i=0;i<ft.length;i++){var nf=fitNome(ft[i]);if(nf)out.push(nf)}
+  return out}
+function historico(){var ks=[],k,j,out=[],vistos={};
+  for(k in S.days)ks.push(k);ks.sort();ks.reverse();
+  for(var a=0;a<ks.length;a++){var sl=S.days[ks[a]].slots||[];
+    for(j=0;j<sl.length;j++){var s=sl[j];if(!s||!s.t)continue;
+      var ch=(s.t+"|"+(s.d||"")).toLowerCase();if(vistos[ch])continue;vistos[ch]=1;
+      out.push({t:s.t,tag:s.tag||"outro",d:s.d||"",etq:etqSlot(s).slice(),data:ks[a],
+        estrelas:s.estrelas||0,video:s.video||"",
+        passos:(s.passos||[]).slice(),syn:(s.syn||[]).slice(),fit:(s.fit||[]).slice(),lig:nomesLig(s)})}}
+  return out}
+function buscaHist(q){var h=historico();
+  if(!q||!q.trim())return h;
+  var ps=q.toLowerCase().split(/\s+/);
+  return h.filter(function(x){
+    var alvo=(x.t+" "+x.d+" "+x.etq.join(" ")+" "+x.lig.join(" ")+" "+(METRICAS[x.tag]||"")).toLowerCase();
+    for(var i=0;i<ps.length;i++)if(alvo.indexOf(ps[i])<0)return false;
+    return true})}
+var RESB=[];
+function resBuscaHTML(q){var r=buscaHist(q),h="",i;
+  if(!q||!q.trim()){RESB=[];
+    return '<p class="tiny" style="color:var(--ink2);margin:0 0 6px">Escreva uma palavra \u2014 passarela, slalom, o nome de um juiz \u2014 para achar treinos que voc\u00ea j\u00e1 registrou e reaproveitar.</p>'}
+  if(!r.length){RESB=[];return '<p class="tiny" style="color:var(--ink2);margin:0 0 6px">Nada encontrado.</p>'}
+  RESB=r.slice(0,40);
+  h='<p class="tiny mono" style="color:var(--ink2);margin:0 0 6px">'+r.length+' treino'+(r.length>1?"s":"")+'. Toque para reaproveitar.</p>';
+  for(i=0;i<RESB.length;i++){var x=RESB[i];
+    h+='<button class="hitem" data-reuse="'+i+'">'+
+      '<span style="display:flex;gap:8px;align-items:center;width:100%"><span class="rowt" style="font-size:13.5px;flex:1">'+esc(x.t)+'</span>'+
+      (x.estrelas?estrHTML(x.estrelas,false):"")+'</span>'+
+      '<span class="tiny mono" style="color:var(--ink2)">'+rot(x.data)+(x.d?' \u00b7 '+esc(x.d.length>60?x.d.slice(0,60)+"\u2026":x.d):"")+'</span>'+
+      (x.etq.length?etqHTML(x.etq):"")+'</button>'}
+  return h}
+function linhaExtra(s,i){var e=etqSlot(s),h="",q;
+  if(!e.length&&!s.estrelas&&!s.video)return "";
+  h='<div class="linx">';
+  if(s.estrelas)h+=estrHTML(s.estrelas,false);
+  for(q=0;q<e.length;q++){var c=corTag(e[q]);
+    h+='<button class="etqb" data-etqver="'+esc(e[q])+'" style="border-color:'+c[0]+';color:'+c[0]+';background:'+c[1]+'">'+esc(e[q])+'</button>'}
+  if(s.video)h+='<a class="vid" href="'+esc(s.video)+'" target="_blank" rel="noopener">\u25b6 v\u00eddeo</a>';
+  return h+'</div>'}
+
+/* ---------- ditado por voz ---------- */
+var REC=null,recAlvo=null;
+function micSup(){return !!(window.SpeechRecognition||window.webkitSpeechRecognition)}
+function micBtn(alvo){return '<button class="micb'+(recAlvo===alvo?" rec":"")+'" data-mic="'+alvo+'">\ud83c\udf99 '+(recAlvo===alvo?"parar":"ditar")+'</button>'}
+function limpaMic(){var bs=document.querySelectorAll("[data-mic]"),i;
+  for(i=0;i<bs.length;i++){bs[i].className="micb";bs[i].innerHTML="\ud83c\udf99 ditar"}}
+function pararRec(){if(REC){try{REC.onend=null;REC.stop()}catch(x){}}REC=null;recAlvo=null;limpaMic()}
+function ditar(alvo,btn){
+  if(!micSup()){aviso("Este navegador n\u00e3o dita. No celular, use o microfone do pr\u00f3prio teclado.");return}
+  if(REC&&recAlvo===alvo){pararRec();aviso("Ditado encerrado");return}
+  pararRec();
+  var campo=document.getElementById(alvo);if(!campo)return;
+  var C=window.SpeechRecognition||window.webkitSpeechRecognition,r;
+  try{r=new C()}catch(x){aviso("N\u00e3o deu para abrir o microfone");return}
+  r.lang="pt-BR";r.continuous=true;r.interimResults=true;
+  var base=campo.value?campo.value.replace(/\s+$/,"")+" ":"";
+  r.onresult=function(ev){var fin="",itr="",i;
+    for(i=0;i<ev.results.length;i++){var tx=ev.results[i][0].transcript;
+      if(ev.results[i].isFinal)fin+=tx;else itr+=tx}
+    campo.value=base+fin+itr;
+    try{campo.dispatchEvent(new Event("input",{bubbles:true}))}catch(x){}};
+  r.onerror=function(ev){aviso(ev.error==="not-allowed"?"Libere o microfone para este site":"O ditado parou");pararRec()};
+  r.onend=function(){if(REC===r){REC=null;recAlvo=null;limpaMic()}};
+  try{r.start()}catch(x){aviso("N\u00e3o deu para come\u00e7ar o ditado");return}
+  REC=r;recAlvo=alvo;btn.className="micb rec";btn.innerHTML="\ud83c\udf99 parar";
+  aviso("Pode falar. Toque de novo para parar.")}
 function todasTags(){var b=DOC.biblio||[],m={},out=[],i,j;
   for(i=0;i<b.length;i++){var t=tagsDe(b[i]);
     for(j=0;j<t.length;j++)if(!m[t[j]]){m[t[j]]=1;out.push(t[j])}}
@@ -411,11 +512,14 @@ function subirPendentes(){
         if(!u)return;
         it.url=u;marcar();if(aba==="pistas")renderMain()})})
     .catch(function(){})})}
-function carregarFotos(ids,depois){var falta=[],i;
-  for(i=0;i<ids.length;i++)if(!urlFoto(ids[i])&&falta.indexOf(ids[i])<0)falta.push(ids[i]);
+var fotoSemSorte={};
+function carregarFotos(ids,depois){var falta=[],i,achou=false;
+  for(i=0;i<ids.length;i++)if(!urlFoto(ids[i])&&!fotoSemSorte[ids[i]]&&falta.indexOf(ids[i])<0)falta.push(ids[i]);
   if(!falta.length){depois&&depois(false);return}
   Promise.all(falta.map(function(id){return pegarFoto(id).then(function(b){
-    if(b)try{urlsFoto[id]=URL.createObjectURL(b)}catch(e){}})})).then(function(){depois&&depois(true)},
+    if(b){try{urlsFoto[id]=URL.createObjectURL(b);achou=true}catch(e){fotoSemSorte[id]=1}}
+    else fotoSemSorte[id]=1},
+    function(){fotoSemSorte[id]=1})})).then(function(){depois&&depois(achou)},
     function(){depois&&depois(false)})}
 
 /* ---------- temas ---------- */
@@ -491,9 +595,27 @@ function rascunhoFoto(){var t=document.getElementById("bTit"),n=document.getElem
   return {foto:{id:base.id,titulo:t?t.value:(base.titulo||""),nota:n?n.value:(base.nota||""),
     data:base.data,url:base.url,tags:base.tags,tag:base.tag,vars:base.vars},
     etq:(ctx.etq||[]).slice(),vars:vv,pendente:ctx.pendente}}
-function rascunhoSlot(){var t=document.getElementById("fT"),g=document.getElementById("fTag"),dd=document.getElementById("fD");
+function ctxBase(){return {fit:(ctx.fit||[]).slice(),etq:(ctx.etq||[]).slice(),
+  estrelas:ctx.estrelas||0,vid:(ctx.vid!=null?ctx.vid:((document.getElementById("fV")||{}).value))}}
+function voltaSlot(over){var o=ctxBase();
+  o.n=ctx.n;o.sl=ctx.sl;o.fotos=(ctx.fotos||[]).slice();
+  o.passos=(ctx.passos||[]).slice();o.syn=(ctx.syn||[]).slice();o.q=ctx.q;
+  if(over)for(var k in over)o[k]=over[k];
+  if(o.sl&&o.vid!=null&&o.vid!=="")o.sl=Object.assign({},o.sl,{video:o.vid});
+  abrir("slot",o)}
+function rascunhoSlot(){var t=document.getElementById("fT"),g=document.getElementById("fTag"),dd=document.getElementById("fD"),vv=document.getElementById("fV");
   if(!t)return ctx.sl||{t:"",tag:"outro",d:"",done:false};
-  return {t:t.value,tag:g?g.value:"outro",d:dd?dd.value:"",done:ctx.sl?ctx.sl.done:false}}
+  return {t:t.value,tag:g?g.value:"outro",d:dd?dd.value:"",done:ctx.sl?ctx.sl.done:false,
+    video:vv?vv.value:((ctx.sl&&ctx.sl.video)||""),
+    etq:(ctx.etq||[]).slice(),estrelas:ctx.estrelas||0,fit:(ctx.fit||[]).slice()}}
+function textoFit(s){if(!s||!s.fit||!s.fit.length)return "";
+  var out=[],i;for(i=0;i<s.fit.length;i++){var nm=fitNome(s.fit[i]);if(nm)out.push(nm)}
+  return out.length?'<span class="pcrit">Fitness: '+esc(out.join(" \u00b7 "))+'</span>':""}
+function textoExtra(s){var e=etqSlot(s),h="";
+  if(s&&s.estrelas)h+='<span class="pcrit">Nota: '+new Array(s.estrelas+1).join("\u2605")+new Array(6-s.estrelas).join("\u2606")+'</span>';
+  if(e.length)h+='<span class="pcrit">Etiquetas: '+esc(e.join(", "))+'</span>';
+  if(s&&s.video)h+='<span class="pcrit">V\u00eddeo: '+esc(s.video)+'</span>';
+  return h}
 function textoSyn(s){if(!s||!s.syn||!s.syn.length)return "";
   var out=[],i;for(i=0;i<s.syn.length;i++){var nm=synNome(s.syn[i]);if(nm)out.push(nm)}
   return out.length?'<span class="pcrit">Synergy: '+esc(out.join(" \u00b7 "))+'</span>':""}
@@ -590,7 +712,7 @@ function abrirApp(){
     setTimeout(subirPendentes,1500)},
     function(){MODO="local";abrirLocal("sem conexão")})}
 
-var aba="dia", sel=hoje(), semana=startOfWeek(hoje()), fimStrip=addDays(startOfWeek(hoje()),69), pdSel=null, provaSel=null, progSel=null, synSel=null, habSub=ler("habSub","synergy");
+var aba="dia", sel=hoje(), semana=startOfWeek(hoje()), fimStrip=addDays(startOfWeek(hoje()),69), pdSel=null, provaSel=null, progSel=null, synSel=null, fitSel=null, habSub=ler("habSub","synergy");
 
 function dia(d){var b=diaVazio(),x=S.days[d]||{};for(var k in x)b[k]=x[k];
   if(!b.slots)b.slots=[null,null,null];if(!b.human)b.human=[];return b}
@@ -630,7 +752,7 @@ function render(){
   document.getElementById("btnHoje").style.display=sel===hoje()?"none":"block";
   var t=document.querySelectorAll(".tab[data-tab]");
   var abaN=(aba==="prova"||aba==="provadia")?"provas":
-    ((aba==="prog"||aba==="progtop"||aba==="synergy"||aba==="synsala")?"hab":aba);
+    ((aba==="prog"||aba==="progtop"||aba==="synergy"||aba==="synsala"||aba==="fitness"||aba==="fitcurso")?"hab":aba);
   for(var i=0;i<t.length;i++)t[i].className="tab"+(t[i].dataset.tab===abaN?" on":"")}
 
 function renderTop(){var h="",p=perfilAtual();
@@ -687,11 +809,13 @@ function renderMain(){var m=document.getElementById("main");pendentesFoto=[];
   else if(aba==="provas")m.innerHTML=viewProvas();
   else if(aba==="prova")m.innerHTML=viewProva();
   else if(aba==="pistas")m.innerHTML=viewBiblio();
-  else if(aba==="hab"){aba=habSub==="synergy"?"synergy":"prog";renderMain();return}
+  else if(aba==="hab"){aba=(habSub==="synergy"||habSub==="fitness"||habSub==="prog")?habSub:"synergy";renderMain();return}
   else if(aba==="prog")m.innerHTML=subHab()+viewProg();
   else if(aba==="progtop")m.innerHTML=viewProgTopico();
   else if(aba==="synergy")m.innerHTML=subHab()+viewSynergy();
   else if(aba==="synsala")m.innerHTML=viewSynSala();
+  else if(aba==="fitness")m.innerHTML=subHab()+viewFitness();
+  else if(aba==="fitcurso")m.innerHTML=viewFitCurso();
   else if(aba==="provadia")m.innerHTML=viewProvaDia();
   else m.innerHTML=viewMais();
   if(pendentesFoto.length){var lista=pendentesFoto.slice();pendentesFoto=[];
@@ -776,7 +900,7 @@ function viewDia(){var d=dia(sel),ev=eventoEm(sel),p=proxima();
     h+='<div class="row'+(s.done?" done":"")+'"><button class="chk" data-toggle="'+i+'">✓</button>'+
       '<button class="rowmain" data-slot="'+i+'"><span class="mono tiny" style="color:'+(extra?"var(--ring)":"var(--ink2)")+'">'+(extra?"+":i+1)+'</span> '+
       '<span class="rowt">'+esc(s.t)+'</span>'+(s.d?'<span class="rowd">'+esc(s.d)+'</span>':"")+'</button>'+
-      '<button class="del" data-limpa="'+i+'">×</button></div>'+selosSyn(s)+selosPassos(s)+miniaturas(s)}
+      '<button class="del" data-limpa="'+i+'">×</button></div>'+linhaExtra(s,i)+selosSyn(s)+selosFit(s)+selosPassos(s)+miniaturas(s)}
   h+='<button class="btn green" data-slot="'+Math.max(3,d.slots.length)+'">+ Treino extra para o Link</button>';
 
   h+='<p class="tiny mono">Você</p>';
@@ -785,10 +909,12 @@ function viewDia(){var d=dia(sel),ev=eventoEm(sel),p=proxima();
       '<span class="rowmain rowt" style="padding-top:12px">'+esc(t.t)+'</span><button class="del" data-hdel="'+t.id+'">×</button></div>'}
   h+='<button class="btn" data-sheet="humano">+ Adicionar tarefa sua</button>';
   h+='<div class="flexrow"><button class="btn line" data-sheet="copiar" style="flex:1">Copiar dia para…</button>'+
-     '<button class="btn line" id="limpaDia" style="flex:0 0 100px;border-style:solid">Limpar</button></div>'+
+     '<button class="btn line" data-sheet="moverdia" style="flex:1;border-style:solid">Mover o dia para…</button></div>'+
+     '<div class="flexrow"><button class="btn line" id="limpaDia" style="flex:1;border-style:solid">Limpar o dia</button></div>'+
      '<div class="flexrow"><button class="btn line" id="imprimirDia" style="flex:1;margin:0;border-style:solid">Imprimir o dia</button>'+
      '<button class="btn line" data-tab="semana" style="flex:1;margin:0;border-style:solid">Ver a semana</button></div>';
-  h+='<p class="tiny mono">Como foi</p><textarea id="notaDia" rows="3" placeholder="O que funcionou, o que quebrou, o que ajustar.">'+esc(d.nota)+'</textarea>';
+  h+='<div class="rotx"><p class="tiny mono">Como foi</p>'+micBtn("notaDia")+'</div>'+
+     '<textarea id="notaDia" rows="3" placeholder="O que funcionou, o que quebrou, o que ajustar. Ou toque em ditar e fale.">'+esc(d.nota)+'</textarea>';
   h+=btnSalvar();
   return h}
 
@@ -912,7 +1038,8 @@ function etapaById(tid,eid){var t=topById(tid);if(!t)return null;
 function subHab(){
   return '<div class="subab">'+
     '<button class="sab'+(aba==="synergy"?" on":"")+'" data-sub="synergy">Synergy</button>'+
-    '<button class="sab'+(aba==="prog"?" on":"")+'" data-sub="prog">Minhas progressões</button>'+
+    '<button class="sab'+(aba==="fitness"?" on":"")+'" data-sub="fitness">Fitness</button>'+
+    '<button class="sab'+(aba==="prog"?" on":"")+'" data-sub="prog">Progressões</button>'+
     '</div>'}
 
 function viewProg(){var p=DOC.prog||[];
@@ -1024,6 +1151,87 @@ function viewSynSala(){var ci=synSel;if(ci==null||!SYN_CAT.c[ci]){aba="synergy";
         '<span class="rowt" style="font-size:14.5px">'+esc(it[ti])+'</span>'+
         (nt?'<span class="rowd">'+esc(nt)+'</span>':"")+'</button></div>'}}
   return h}
+
+
+/* ---------- Fitness (Dogs4Motion Academy) ---------- */
+var FIT_BASE="https://class.dogs4motionacademy.com/courses/take/";
+var FIT_T=["texts","lessons","downloads","surveys","iframes"];
+var FIT_TL=["leitura","v\u00eddeo","planilha / download","question\u00e1rio","conte\u00fado"];
+var FIT_COR="#A8552F";
+var FIT_CAT=[["the-clean-jump-formula","The Clean Jump Formula",[["Intro",[["Welcome",1,75259923],["Equipment Check",1,75259934],["How The Class Works",1,75259950],["Before You Start",1,75561782]]],["Quick Explanation on Jumping",[["Understand Jumping Phases",1,75259973],["Performance Puzzles",1,75259976],["Strength and Power",1,75259981],["Coordination Skills",1,75260049],["Progressive Overload & Periodization",1,75260055]]],["Week 1-2: At home",[["Coordination I",2,75897391],["Figure 8 with Bars",1,75260100],["Sit to Stand with FF Up",1,75260131],["FF up from a Turn",1,75260185],["Jump 4-On over a Bar",1,75260371],["Sit into Jump 4-On",1,75260381]]],["Week 1-2: Outdoor",[["Power I",2,75897811],["Start from Sit",1,75260395],["Box Introduction",1,75260406],["Box Jump between Figure 8",1,75260437],["Rebounds",1,75267904],["Bounce Grid",1,75268230]]],["Week 3-5: At home",[["Coordination II",2,75897437],["Figure 8 with Double Bars",1,75268250],["Spins on the Box",1,75268312],["Sit on the Box from a Turn",1,75268322],["Jump 4-On from a Turn",1,75268344],["Advanced Sit into Jump 4-On",1,75268351]]],["Week 3-5: Outdoor",[["Power II",2,75897837],["Box Spin Between Figure 8",1,75268361],["Drop Jump",1,75268423],["Spin into Jump",1,75268401],["Angled Bounce Grid",1,75268551]]],["Week 6-8: At home",[["Coordination III",2,75897598],["Multiwrap with Multiple Bars",1,75268435],["Cavaletti Track into Spins on the Box",1,75268440],["Spin on the Box from a Turn",1,75560091],["Jump 4-On from a Spin",1,75268491]]],["Week 6-8: Outdoor",[["Power III",2,75897854],["Figure 8 Box Jumps",1,75268512],["Drop Jump into Slice",1,75268542],["Kick Back to Sit on the Box",1,75268468],["Spin into Jump Box",1,75268522],["Advanced Bounce Grid",1,75268406]]],["Bonus: Tighter Tight Turns",[["Tight Turn Box Jump with a Spin",1,75615030]]],["Congratulations!",[["Thank you!",1,75567832],["What's Next",1,75567845]]]]],["the-dogwalk-fitness-formula","The Dogwalk Fitness Formula",[["Introduction: Before You Start",[["Welcome!",1,64548128],["Dogwalk Performance in Agility",1,64368405],["Crucial Fitness Skills",1,64368411],["What Does the Science Say",1,64368417],["How to Use this Course",1,64368426],["Workout Schedule",2,64401400]]],["Week 1-2: Pawsitioning Matters",[["Workout routine (at home)",2,64402671],["Front Feet Target in Motion",1,64368562],["Rear Feet Target in Motion",1,64368570],["Posture Stand in Motion",1,64368593],["Figure 8 with the Platforms",1,64368703],["Flyball Spin into RF Up",1,64368750],["Side Step Up",1,64369070]]],["Week 1-2: Powered Paws",[["Workout routine (outdoor)",2,64416950],["Start from Down",1,64369121],["Rear Feet Target in Speed",1,64369174],["Posture Stand in Speed",1,64369225],["Jump-On over a Bar",1,64369392]]],["More than Coordination: Mobility Workout",[["Workout routine",2,64553097],["Curved Cavaletti",1,64369486],["Play Bow to Shoulder Dip",1,64369613],["Hind Feet Separation",1,64369647]]],["Week 3-4: Stability in Motion",[["Workout routine (at home)",2,64415925],["Posture Stand from a Turn",1,64369673],["Figure 8 with Sensory Track",1,64369691],["Side Step Up over a Bar",1,64369721],["Spins",1,64401585]]],["Week 3-4: Dogwalk Dynamics",[["Workout routine (agility field)",2,64852721],["Serpentine Grid",1,64400176],["Posture Stand on a Plank into Jump-Off",1,64369974],["Spin to Jump-On over a Bar",1,64369989],["Side Step over a Gap",1,64370376]]],["Week 5-6: Precision Peak",[["Workout routine (at home)",2,64416158],["Posture Stand with a Paw Lift",1,64372827],["Pivot over a Gap",1,64400120],["Spins Advanced: Over a Gap",1,64369852]]],["Week 5-6: Fast Feet in Full Control",[["Workout routine (agility field)",2,64853073],["Posture Stand with Paw Lift on Dogwalk",1,64981979],["Jump Bounce Back on Plank",1,64400198],["Spin on a Plank",1,64370385],["Safe Exits: Spin into Push-Off",1,64400290]]],["Congratulations!",[["Dogwalk Plan & Periodisation",1,64399066],["Special Thanks",1,64399329]]]]],["Psoas-Power","Psoas Power",[["Welcome to Psoas Power!",[["Welcome!",1,62684029],["How This Class Works",0,62856968],["Join The Community",0,62856991],["Before we begin...",3,62857001]]],["The Iliopsoas: Power, Stability, and Function",[["Anatomy & Function Explained: What is the Iliopsoas?",0,62686210],["Why the Psoas Needs Targeted Strengthening – From Stability to Explosive Power",0,62707549]]],["Everything You Need to Know About Setting a Fitness Training Session",[["Gear You Will Need in This Course",0,62712810],["From Teaching to Working Out: The Journey of Canine Conditioning",0,62720274],["Bored, Fatigued, or Discomfortable? Learn to Read Your Dog!",0,62720826],["Our Training Approach in Canine Fitness",0,62721645]]],["Conditioning Basics: Setting Up for Success",[["Playing It Cool: Safety Notes to Read Before We Start",0,62722863],["Understanding the Dog's Weight Distribution Is the Key!",0,62723341],["Starting Points - Front Feet Up (FF Up) and Rear Feet Up (RF Up)",0,62723699],["Position of the reward: placement can make or break a behaviour!",0,62760344],["Focus point: Teach your dog to focus towards a certain direction",1,62854635],["Static and Dynamic Balance: To Stand or To Move?",0,62760355],["The Use of Stable vs. Unstable Equipment",0,62788056]]],["Guided Training Plan: Your Step-by-Step Roadmap",[["Your Guided PDF Training Plan - Download & Set Your Dog Up for Success",2,62788295],["Got Stuck and Are in Need of Help?",0,62789014]]],["Cookie Shifts",[["BEG: Cookie Shifts (Step one to perfect form!)",1,62821440],["INT: Cookie Shifts in an Elevated FF Up Stand (Strengthen the skills!)",1,62822422],["ADV: Cookie Shifts in an Elevated FF Up Stand: Adding Instability (Spicy challenge for the experts!)",1,62823013]]],["FF / RF Transitions",[["BEG: FF/RF Transitions (Step one to perfect form!)",1,62825286],["INT: FF/RF Transitions on an Angled Platform (Strengthen the skills!)",1,62825802],["ADV: FF/RF Transitions with Parallel Platforms (Spicy challenge for the experts!)",1,62826851]]],["Pivoting 360",[["BEG: Pivoting the 12 o’clock (Step one to perfect form!)",1,62827020],["INT: Pivoting from One Object to Another (Strengthen the skills!)",1,62841680],["ADV: Rear Feet Down Stepping (Spicy challenge for the experts!)",1,62844138]]],["Tucked Sit to Kickback Stands",[["BEG: Tucked Sit to Kickback Stand (Step one to perfect form!)",1,62845020],["INT: Tucked Sit to Kickback Jumps (Strengthen the skills!)",1,62845730],["ADV: Elevated Sit to Kickback Jumps (Spicy challenge for the experts!)",1,62846327]]],["Planking",[["BEG: Wheelbarrow to Plank (Step one to perfect form!)",1,62848298],["INT: The Plank Hold (Strengthen the skills!)",1,62849587],["ADV: Mountain Climbers in a Plank Position (Spicy challenge for the experts!)",1,62853571]]],["3-Legged Stance",[["BEG: 3-legged Stance (Manual leg lifts) (Step one to perfect form!)",1,62854112],["INT: 3-Legged Stance in an FF Elevated Position (Manual leg lifts) (Strengthen the skills!)",1,62855042],["ADV: Leg Lifts on Cue: High Fives and Back Fives in an Elevated Front Feet Up Stand (Spicy challenge for the experts!)",1,62855289]]],["Polework",[["BEG: Straight Cavaletti in a Trot (Step one to perfect form!)",1,62855688],["INT: Figure 8 with Bars",1,62856423],["ADV: Semicircular Cavaletti (Spicy challenge for the experts!)",1,62856848]]],["Weight Shifting Isometrics",[["BEG: Weight Shifts (Press-Release to the Pelvic Area) (Step one to perfect form!)",1,62856860],["INT: Weight Shifts in an Elevated FF Up Stand (Press-Release to the Pelvic Area) (Strengthen the skills!)",1,62856868],["ADV: Weight Shifts to the Pelvic Area: Adding Instability (Spicy challenge for the experts!)",1,62856875]]],["Mountain Climbers",[["BEG: Shaping Individual Rear Leg Lifts on Cue (Step one to perfect form!)",1,62856900],["INT: Back Fives: Refining Hind Leg Lifts on Cue (Strengthen the skills!)",1,62856906],["ADV: Mountain Climbers (Spicy challenge for the experts!)",1,62856913]]],["Psoas Mobility Routine",[["Psoas Mobility Routine: Why Mobility and Strength Go Hand in Hand",0,62926426],["Stand Up Stretch",1,62856924],["Stand Up Stretch with Side Bend",1,62856928],["Square Down",1,62856943],["Cookie Stretch to the Hip",1,62856950]]],["Understanding Iliopsoas Health: Prevention, Detection & Recovery",[["Why is the Iliopsoas Prone to Injury?",0,62858162],["Acute vs. Chronic Iliopsoas Injuries: What’s the Difference?",0,62858281],["Immediate Response: What to Do if You Suspect an Injury",0,62858169],["Rebuilding Strength: Returning to Activity After Injury",0,62858185]]],["The Next Steps",[["How Did Psoas Power Work for You?",4,64084996],["Congrats! Here's what's next...",0,62857921],["More Resources For You",0,62857930],["Before you go...",3,62857965]]]]]];
+function fitSlug(s){return s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"")
+  .replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"")}
+function fitId(ci,chi,li){return ci+"."+chi+"."+li}
+function fitAula(id){var p=String(id).split(".");
+  try{return FIT_CAT[+p[0]][2][+p[1]][1][+p[2]]}catch(e){return null}}
+function fitNome(id){var a=fitAula(id);return a?a[0]:""}
+function fitCurso(id){var p=String(id).split(".");
+  try{return FIT_CAT[+p[0]][1]}catch(e){return ""}}
+function fitCap(id){var p=String(id).split(".");
+  try{return FIT_CAT[+p[0]][2][+p[1]][0]}catch(e){return ""}}
+function fitUrl(id){var p=String(id).split("."),a=fitAula(id);
+  if(!a)return FIT_BASE;
+  return FIT_BASE+FIT_CAT[+p[0]][0]+"/"+FIT_T[a[1]]+"/"+a[2]+"-"+fitSlug(a[0])}
+function fitOk(id){return !!(S.fitOk&&S.fitOk[id])}
+function fitSetOk(id,v){if(!S.fitOk)S.fitOk={};if(v)S.fitOk[id]=1;else delete S.fitOk[id];marcar()}
+function fitNota(id){return (S.fitNota&&S.fitNota[id])||""}
+function fitDias(id){var out=[],dt;
+  for(dt in S.days){var sl=(S.days[dt]||{}).slots||[];
+    for(var i=0;i<sl.length;i++)if(sl[i]&&sl[i].fit&&sl[i].fit.indexOf(id)>=0){out.push(dt);break}}
+  return out.sort()}
+function fitConta(ci){var c=FIT_CAT[ci],f=0,t=0;
+  for(var chi=0;chi<c[2].length;chi++)for(var li=0;li<c[2][chi][1].length;li++){
+    t++;if(fitOk(fitId(ci,chi,li)))f++}
+  return [f,t]}
+
+function viewFitness(){
+  var h='<div class="card"><div class="disp" style="font-size:24px;line-height:1.05">Fitness</div>'+
+   '<p style="font-size:13px;color:var(--ink2);margin:6px 0 0">Os cursos da Dogs4Motion Academy, na ordem do site. O que voc\u00ea marcar vale para o '+esc(nomeCao(P.caoAtual))+' \u2014 cada c\u00e3o tem o seu progresso.</p></div>';
+  var tf=0,tt=0,i;
+  for(i=0;i<FIT_CAT.length;i++){var r=fitConta(i);tf+=r[0];tt+=r[1]}
+  var pg=tt?Math.round(tf/tt*100):0;
+  h+='<div class="card" style="border-color:var(--grid)">'+
+    '<div style="display:flex;justify-content:space-between;align-items:baseline">'+
+    '<span class="rowt" style="font-size:15px">Tudo de fortalecimento</span>'+
+    '<span class="mono tiny">'+tf+' de '+tt+'</span></div>'+
+    '<div class="bar'+(pg>=100?" full":"")+'" style="margin-top:7px"><i style="width:'+pg+'%;background:'+(pg>=100?"var(--ring)":FIT_COR)+'"></i></div></div>';
+  for(i=0;i<FIT_CAT.length;i++){var c=FIT_CAT[i],r2=fitConta(i);
+    var pct=r2[1]?Math.round(r2[0]/r2[1]*100):0,prox=null;
+    for(var chi=0;chi<c[2].length&&!prox;chi++)for(var li=0;li<c[2][chi][1].length&&!prox;li++)
+      if(!fitOk(fitId(i,chi,li)))prox=c[2][chi][1][li][0];
+    h+='<button class="daylist" data-fitcurso="'+i+'" style="flex-direction:column;align-items:stretch;gap:7px">'+
+      '<span style="display:flex;justify-content:space-between;align-items:baseline;gap:8px">'+
+      '<span class="rowt" style="font-size:17px">'+esc(c[1])+'</span>'+
+      '<span class="mono tiny">'+r2[0]+'/'+r2[1]+'</span></span>'+
+      '<span class="bar'+(pct>=100?" full":"")+'" style="display:block"><i style="display:block;height:100%;width:'+pct+'%;background:'+(pct>=100?"var(--ring)":FIT_COR)+'"></i></span>'+
+      (prox?'<span class="rowd">pr\u00f3ximo: '+esc(prox)+'</span>':'<span class="rowd">curso conclu\u00eddo</span>')+
+      '</button>'}
+  return h}
+
+function viewFitCurso(){var ci=fitSel;if(ci==null||!FIT_CAT[ci]){aba="fitness";return subHab()+viewFitness()}
+  var c=FIT_CAT[ci],r=fitConta(ci);
+  var h='<button class="btn line" data-tab="fitness" style="border-style:solid;text-align:left;margin-bottom:12px">\u2039 Todos os cursos</button>'+
+   '<div class="card"><div class="disp" style="font-size:22px;line-height:1.1">'+esc(c[1])+'</div>'+
+   '<p class="tiny" style="margin:6px 0 0">'+r[0]+' de '+r[1]+' feitos com o '+esc(nomeCao(P.caoAtual))+'</p></div>';
+  for(var chi=0;chi<c[2].length;chi++){var cap=c[2][chi],it=cap[1],f=0;
+    for(var li=0;li<it.length;li++)if(fitOk(fitId(ci,chi,li)))f++;
+    h+='<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:16px 0 7px">'+
+      '<span class="tiny">'+esc(cap[0])+'</span>'+
+      '<span class="mono tiny">'+f+'/'+it.length+'</span></div>';
+    for(var li=0;li<it.length;li++){var id=fitId(ci,chi,li),ok=fitOk(id),nt=fitNota(id);
+      h+='<div class="row'+(ok?" done":"")+'" style="border-color:'+(ok?"var(--grid)":"var(--ink)")+'">'+
+        '<button class="chk" data-fittg="'+id+'">\u2713</button>'+
+        '<button class="rowmain" data-fitex="'+id+'">'+
+        '<span class="rowt" style="font-size:14.5px">'+esc(it[li][0])+'</span>'+
+        (nt?'<span class="rowd">'+esc(nt)+'</span>':(it[li][1]!==1?'<span class="rowd">'+FIT_TL[it[li][1]]+'</span>':""))+
+        '</button></div>'}}
+  return h}
+function selosFit(s){if(!s||!s.fit||!s.fit.length)return "";
+  var h='<div class="minif" style="margin-bottom:6px">',n=0,i;
+  for(i=0;i<s.fit.length;i++){var nm=fitNome(s.fit[i]);if(!nm)continue;n++;
+    h+='<span class="nivb" style="border-color:'+FIT_COR+';color:'+FIT_COR+'">'+
+      '<i class="niv" style="background:'+(fitOk(s.fit[i])?FIT_COR:"transparent")+';border-color:'+FIT_COR+'"></i>'+esc(nm)+'</span>'}
+  return n?h+'</div>':""}
 
 /* ---------- biblioteca de pistas ---------- */
 var filtroBib=[], buscaBib="", filtroPick=[], lupaId=null, lupaVi=0;
@@ -1148,7 +1356,7 @@ function blocoDia(dt){var d=dia(dt),ev=eventoEm(dt),h="";
   var n=0;
   for(var i=0;i<d.slots.length;i++){var s=d.slots[i];if(!s)continue;n++;
     h+='<div class="pex"><span class="box"></span><span><b>'+esc(s.t)+'</b>'+
-       textoSyn(s)+textoPassos(s)+(s.d?'<span class="pcrit">'+esc(s.d)+'</span>':"")+'</span></div>'}
+       textoSyn(s)+textoFit(s)+textoPassos(s)+(s.d?'<span class="pcrit">'+esc(s.d)+'</span>':"")+textoExtra(s)+'</span></div>'}
   if(!n)for(var i=0;i<3;i++)h+='<div class="pex"><span class="box"></span><span style="flex:1"><span class="plinhas" style="display:block"></span></span></div>';
   for(var i=0;i<d.human.length;i++)
     h+='<div class="pex"><span class="box"></span><span><b>Você:</b> '+esc(d.human[i].t)+'</span></div>';
@@ -1163,7 +1371,7 @@ function imprimirTodos(){var h='<h2>'+DOW[dowOf(sel)]+' · '+rot(sel)+'</h2><p c
       (d.tipo?'<span class="ptag">'+TIPOS[d.tipo].l+'</span>':"")+'</div>';
     for(var j=0;j<slots.length;j++){var s=slots[j];if(!s)continue;n++;
       h+='<div class="pex"><span class="box"></span><span><b>'+esc(s.t)+'</b>'+
-         textoSyn(s)+textoPassos(s)+(s.d?'<span class="pcrit">'+esc(s.d)+'</span>':"")+'</span></div>'}
+         textoSyn(s)+textoFit(s)+textoPassos(s)+(s.d?'<span class="pcrit">'+esc(s.d)+'</span>':"")+textoExtra(s)+'</span></div>'}
     if(!n)for(var j=0;j<3;j++)h+='<div class="pex"><span class="box"></span><span style="flex:1"><span class="plinhas" style="display:block"></span></span></div>';
     for(var j=0;j<hum.length;j++)h+='<div class="pex"><span class="box"></span><span><b>Você:</b> '+esc(hum[j].t)+'</span></div>';
     h+='</div>'}
@@ -1232,13 +1440,36 @@ function abrir(modo,extra){ctx=extra||{};ctx.modo=modo;
     passos:"Etapas da progressão"}[modo];
   var h='<div class="sheethead"><div class="disp" style="font-size:22px">'+t+'</div><button class="disp" id="fecha" style="font-size:24px;color:var(--ink2)">×</button></div>';
   if(modo==="slot"){var s=ctx.sl||{t:"",tag:"outro",d:"",done:false};
+    if(ctx.etq==null)ctx.etq=(s.etq||[]).slice();
+    if(ctx.estrelas==null)ctx.estrelas=s.estrelas||0;
+    h+='<label class="f" style="margin-bottom:4px"><span class="tiny mono">Buscar nos meus treinos</span>'+
+      '<input type="text" id="buscaEx" value="'+esc(ctx.q||"")+'" placeholder="passarela, slalom, Jorge Urbano…"></label>'+
+      '<div id="resBusca" style="max-height:230px;overflow:auto;margin-bottom:12px">'+resBuscaHTML(ctx.q||"")+'</div>';
     h+='<p class="tiny mono">Exercícios</p><div style="margin-bottom:10px">';
     for(var i=0;i<ATALHOS.length;i++)h+='<button class="chip'+(s.t===ATALHOS[i][0]?" on":"")+'" data-atalho="'+i+'">'+ATALHOS[i][0]+'</button>';
     h+='</div><label class="f"><span class="tiny mono">Ou escreva</span><input type="text" id="fT" value="'+esc(s.t)+'" placeholder="Nome do exercício"></label>'+
       '<label class="f"><span class="tiny mono">Métrica (entra nas metas)</span><select id="fTag">';
     for(var k in METRICAS)h+='<option value="'+k+'"'+(s.tag===k?" selected":"")+'>'+METRICAS[k]+'</option>';
-    h+='</select></label><label class="f"><span class="tiny mono">Critério e observações</span>'+
-      '<textarea id="fD" rows="3" placeholder="Distância, lado, o que conta como acerto.">'+esc(s.d)+'</textarea></label>';
+    h+='</select></label>'+
+      '<div class="rotx" style="margin-top:10px"><p class="tiny mono">Critério e observações</p>'+micBtn("fD")+'</div>'+
+      '<textarea id="fD" rows="3" placeholder="Distância, lado, o que conta como acerto. Ou toque em ditar e fale.">'+esc(s.d)+'</textarea>';
+    h+='<p class="tiny mono" style="margin-top:14px">Como foi essa sessão</p>'+
+      '<div style="display:flex;align-items:center;gap:10px;margin-bottom:4px">'+estrHTML(ctx.estrelas,true)+
+      '<button class="chip" data-estrela="0" style="border-color:var(--grid);color:var(--ink2)">limpar</button></div>';
+    h+='<p class="tiny mono" style="margin-top:14px">Etiquetas</p>';
+    if(ctx.etq.length){h+='<div class="etqed" style="margin:0 0 8px">';
+      for(var q=0;q<ctx.etq.length;q++){var ce=corTag(ctx.etq[q]);
+        h+='<button data-etqx="'+q+'" style="border-color:'+ce[0]+';background:'+ce[1]+';color:'+ce[0]+'">'+esc(ctx.etq[q])+' ×</button>'}
+      h+='</div>'}
+    h+='<div class="flexrow" style="margin:0 0 8px"><input type="text" id="fEtq" placeholder="passarela, slalom, backside…" style="flex:1;margin:0">'+
+      '<button class="btn line" id="addEtq" style="flex:0 0 104px;margin:0;border-style:solid">+ etiqueta</button></div>';
+    var sug=todasEtqTreino();
+    if(sug.length){h+='<div style="margin-bottom:4px">';
+      for(var q=0;q<sug.length;q++){if(ctx.etq.indexOf(sug[q])>=0)continue;var cs=corTag(sug[q]);
+        h+='<button class="chip" data-etqsug="'+esc(sug[q])+'" style="border-color:'+cs[0]+';color:'+cs[0]+'">'+esc(sug[q])+'</button>'}
+      h+='</div>'}
+    h+='<label class="f" style="margin-top:10px"><span class="tiny mono">Link do vídeo (YouTube)</span>'+
+      '<input type="url" id="fV" style="width:100%;box-sizing:border-box" value="'+esc(s.video||"")+'" placeholder="https://youtu.be/…"></label>';
     var fts=ctx.fotos||(s.fotos?s.fotos.slice():[]);ctx.fotos=fts;
     var pss=ctx.passos||(s.passos?s.passos.slice():[]);ctx.passos=pss;
     h+='<p class="tiny mono" style="margin-top:12px">Etapas da progressão</p>';
@@ -1261,6 +1492,16 @@ function abrir(modo,extra){ctx=extra||{};ctx.modo=modo;
       h+='</div>'}
     h+='<button class="btn line" id="pickSyn" style="border-style:solid;margin-bottom:12px">'+
       (syl.length?"Trocar os exercícios":"Escolher do Synergy")+'</button>';
+    var ftl=ctx.fit||(s.fit?s.fit.slice():[]);ctx.fit=ftl;
+    h+='<p class="tiny" style="margin-top:4px">Fitness</p>';
+    if(ftl.length){h+='<div style="margin-bottom:6px">';
+      for(var q=0;q<ftl.length;q++){var nmF=fitNome(ftl[q]);if(!nmF)continue;
+        h+='<span class="chip on" style="background:var(--white);color:var(--ink);border-color:'+FIT_COR+'">'+
+          '<i class="niv" style="background:'+(fitOk(ftl[q])?FIT_COR:"transparent")+';border-color:'+FIT_COR+'"></i>'+
+          esc(nmF)+'</span>'}
+      h+='</div>'}
+    h+='<button class="btn line" id="pickFit" style="border-style:solid;margin-bottom:12px">'+
+      (ftl.length?"Trocar os exercícios de fitness":"Escolher do Fitness")+'</button>';
     h+='<p class="tiny mono">Fotos</p>';
     if(fts.length){h+='<div class="tiras">';
       for(var q=0;q<fts.length;q++){var u=urlFoto(fts[q]);
@@ -1271,7 +1512,8 @@ function abrir(modo,extra){ctx=extra||{};ctx.modo=modo;
       '<button class="btn line" id="pickFoto" style="flex:1;margin:0;border-style:solid">Escolher das Pistas</button>'+
       '<button class="btn line" id="novaFotoSlot" style="flex:1;margin:0;border-style:solid">Enviar foto</button></div>'+
       '<input type="file" id="fotoSlotIn" accept="image/*" style="display:none">'+
-      '<button class="btn solid" id="okSlot" style="margin-top:14px">Salvar entrada</button>'}
+      '<button class="btn solid" id="okSlot" style="margin-top:14px">Salvar entrada</button>'+
+      ((dia(sel).slots||[])[ctx.n]?'<button class="btn line" id="moverEntr" style="border-style:solid;margin-top:8px">Mover esta entrada para outro dia…</button>':"")}
   else if(modo==="escolhe"){var bb2=DOC.biblio||[],sel2=ctx.fotos||[];
     if(!bb2.length)h+='<p style="font-size:13px;color:var(--ink2)">A aba Pistas ainda está vazia. Use "Enviar foto" para guardar a primeira.</p>';
     else{h+=barraFiltro(filtroPick,"p");
@@ -1358,6 +1600,46 @@ function abrir(modo,extra){ctx=extra||{};ctx.modo=modo;
       if(bloco){if(bq)h+='<p class="tiny" style="margin-top:12px">'+esc(cc[1])+'</p>';h+=bloco}}
     if(!achou)h+='<p style="font-size:13px;color:var(--ink2)">'+(bq?"Nada com esse nome.":"Escolha um classroom acima, ou busque pelo nome.")+'</p>';
     h+='<button class="btn solid" id="okSynPick" style="margin-top:14px">Pronto</button>'}
+  else if(modo==="fitpick"){var selF=ctx.fit||[],bf=(ctx.q||"").toLowerCase();
+    h+='<input type="text" id="fqB" value="'+esc(ctx.q||"")+'" placeholder="Buscar exerc\u00edcio de fitness" style="margin-bottom:10px">';
+    if(selF.length){h+='<div style="margin-bottom:10px">';
+      for(var q=0;q<selF.length;q++){var nmP=fitNome(selF[q]);if(!nmP)continue;
+        h+='<button class="chip on" data-fitpk="'+selF[q]+'" style="background:'+FIT_COR+';border-color:'+FIT_COR+'">'+esc(nmP)+' \u00d7</button>'}
+      h+='</div>'}
+    if(!bf){h+='<div style="margin-bottom:10px">';
+      for(var q=0;q<FIT_CAT.length;q++){var onf=(ctx.curso===q);
+        h+='<button class="chip'+(onf?" on":"")+'" data-fitcursopk="'+q+'"'+(onf?' style="background:'+FIT_COR+';border-color:'+FIT_COR+'"':'')+'>'+esc(FIT_CAT[q][1])+'</button>'}
+      h+='</div>'}
+    var achF=0;
+    for(var ci3=0;ci3<FIT_CAT.length;ci3++){
+      if(!bf&&ctx.curso!==ci3)continue;
+      var cf=FIT_CAT[ci3],blf="";
+      for(var ch3=0;ch3<cf[2].length;ch3++)for(var l3=0;l3<cf[2][ch3][1].length;l3++){
+        var nm4=cf[2][ch3][1][l3][0];
+        if(bf&&nm4.toLowerCase().indexOf(bf)<0)continue;
+        var idF=fitId(ci3,ch3,l3),onF=selF.indexOf(idF)>=0;achF++;
+        blf+='<div class="row" style="border-color:'+(onF?FIT_COR:"var(--grid)")+'">'+
+          '<button class="chk" data-fitpk="'+idF+'" style="'+(onF?"background:"+FIT_COR+";border-color:"+FIT_COR+";color:#fff":"")+'">\u2713</button>'+
+          '<span class="rowmain" style="padding:9px 12px"><span class="rowt" style="font-size:14px">'+esc(nm4)+'</span>'+
+          '<span class="rowd">'+(bf?esc(cf[1])+" \u00b7 ":"")+esc(cf[2][ch3][0])+(fitOk(idF)?" \u00b7 j\u00e1 feito":"")+'</span></span></div>'}
+      if(blf){if(bf)h+='<p class="tiny" style="margin-top:12px">'+esc(cf[1])+'</p>';h+=blf}}
+    if(!achF)h+='<p style="font-size:13px;color:var(--ink2)">'+(bf?"Nada com esse nome.":"Escolha um curso acima, ou busque pelo nome.")+'</p>';
+    h+='<button class="btn solid" id="okFitPick" style="margin-top:14px">Pronto</button>'}
+  else if(modo==="fitex"){var a4=fitAula(ctx.id),okF=fitOk(ctx.id);
+    if(!a4){h+='<p>Exerc\u00edcio n\u00e3o encontrado.</p>'}
+    else{h+='<p class="tiny">'+esc(fitCurso(ctx.id))+' \u00b7 '+esc(fitCap(ctx.id))+'</p>'+
+      '<div class="disp" style="font-size:20px;line-height:1.15;margin:4px 0 12px">'+esc(a4[0])+'</div>'+
+      '<a class="btn line" href="'+fitUrl(ctx.id)+'" target="_blank" rel="noopener" '+
+      'style="border-style:solid;text-decoration:none;display:block">Abrir no curso ('+FIT_TL[a4[1]]+')</a>'+
+      (function(){var dz=fitDias(ctx.id);if(!dz.length)return "";
+        var ult=dz.slice(-4).reverse().map(function(x){return rot(x)});
+        return '<p class="tiny" style="margin-top:14px">Treinado com o '+esc(nomeCao(P.caoAtual))+'</p>'+
+          '<p style="font-size:13px;color:var(--ink2);margin:4px 0 0">'+dz.length+' vez(es) \u00b7 '+
+          esc(ult.join(", "))+(dz.length>4?"\u2026":"")+'</p>'})()+
+      '<label class="f"><span class="tiny">Minhas anota\u00e7\u00f5es</span>'+
+      '<textarea id="fnO" rows="5" placeholder="Peso, repeti\u00e7\u00f5es, como o '+esc(nomeCao(P.caoAtual))+' respondeu.">'+esc(fitNota(ctx.id))+'</textarea></label>'+
+      '<button class="btn solid" id="okFitNota" style="margin-top:14px">Salvar anota\u00e7\u00e3o</button>'+
+      '<button class="btn line" data-fittg="'+ctx.id+'" style="border-style:solid">'+(okF?"Desmarcar":"Marcar como feito")+'</button>'}}
   else if(modo==="synex"){var pr=ctx.id.split("."),ci=+pr[0],li=+pr[1],ti=+pr[2];
     var nome=SYN_CAT.c[ci][3][li][ti],ok=synOk(ctx.id);
     h+='<p class="tiny">'+esc(SYN_CAT.c[ci][1])+' \u00b7 Lesson '+pad(li+1)+'</p>'+
@@ -1426,11 +1708,33 @@ function abrir(modo,extra){ctx=extra||{};ctx.modo=modo;
     for(var i=1;i<=28;i++){var dt=addDays(sel,i);
       h+='<button class="gcell" data-alvo="'+dt+'"><span>'+DOW[dowOf(dt)]+'</span><b>'+fromYmd(dt).getDate()+'</b></button>'}
     h+='</div><button class="btn solid" id="okCopiar">Copiar</button>'}
+  else if(modo==="mover"||modo==="moverdia"){
+    h+='<p style="font-size:13px;color:var(--ink2)">'+
+      (modo==="mover"?'Para qual dia vai esta entrada? Ela sai de '+rot(sel)+'.'
+                     :'Para qual dia vai o dia inteiro — entradas, tarefas e anotação? '+rot(sel)+' fica vazio.')+
+      '</p><div class="grid4">';
+    for(var i=-7;i<=28;i++){if(!i)continue;var dt=addDays(sel,i);
+      h+='<button class="gcell"'+(i<0?' style="opacity:.6"':"")+' data-um="'+dt+'"><span>'+DOW[dowOf(dt)]+'</span><b>'+fromYmd(dt).getDate()+'</b></button>'}
+    h+='</div><p class="tiny" style="color:var(--ink2)">Toque no dia e pronto.</p>'}
+  else if(modo==="porEtq"){var tg=ctx.etqNome,ks=[],lista=[],k,j;
+    for(k in S.days)ks.push(k);ks.sort();ks.reverse();
+    for(var a=0;a<ks.length;a++){var sl=S.days[ks[a]].slots||[];
+      for(j=0;j<sl.length;j++){var sx=sl[j];if(!sx)continue;
+        if(etqSlot(sx).indexOf(tg)<0)continue;lista.push({d:ks[a],s:sx})}}
+    var cc=corTag(tg);
+    h+='<p style="font-size:13px;color:var(--ink2);margin-top:0">Treinos com a etiqueta '+
+      '<b style="color:'+cc[0]+'">'+esc(tg)+'</b> — '+lista.length+' no total.</p>';
+    for(var a=0;a<lista.length;a++){var it=lista[a];
+      h+='<button class="hitem" data-irdia="'+it.d+'">'+
+        '<span style="display:flex;gap:8px;align-items:center;width:100%"><span class="rowt" style="font-size:13.5px;flex:1">'+esc(it.s.t)+'</span>'+
+        (it.s.estrelas?estrHTML(it.s.estrelas,false):"")+'</span>'+
+        '<span class="tiny mono" style="color:var(--ink2)">'+rot(it.d)+(it.s.done?" · feito":"")+
+        (it.s.d?' · '+esc(it.s.d.length>70?it.s.d.slice(0,70)+"…":it.s.d):"")+'</span></button>'}}
   else if(modo==="repetir"){h+='<p style="font-size:13px;color:var(--ink2)">Copia esta semana para as seguintes, casando os dias.</p><div class="grid4">';
     for(var i=1;i<=8;i++)h+='<button class="gcell" data-alvo="'+i+'"><b>+'+i+'</b><span>semana</span></button>';
     h+='</div><button class="btn solid" id="okRepetir">Repetir</button>'}
   boxEl.innerHTML=h;sheetEl.className="on";ctx.alvos=[]}
-function fechar(){sheetEl.className="";ctx={}}
+function fechar(){pararRec();sheetEl.className="";ctx={}}
 
 /* ---------- eventos ---------- */
 document.addEventListener("click",function(e){
@@ -1466,15 +1770,81 @@ document.addEventListener("click",function(e){
 
   if(ds.atalho){var a=ATALHOS[+ds.atalho];document.getElementById("fT").value=a[0];document.getElementById("fTag").value=a[1];
     var cs=boxEl.querySelectorAll("[data-atalho]");for(var i=0;i<cs.length;i++)cs[i].className="chip";el.className="chip on";return}
+
+  if(ds.mic){ditar(ds.mic,el);return}
+
+  if(ds.estrela!=null&&ds.estrela!==""){ctx.estrelas=+ds.estrela;
+    var ed=boxEl.querySelector(".estr.ed");
+    if(ed){var bb=ed.querySelectorAll("button");
+      for(var i=0;i<bb.length;i++)bb[i].className=(i+1)<=ctx.estrelas?"on":""}
+    return}
+
+  if(ds.reuse!=null&&ds.reuse!==""){var rx=RESB[+ds.reuse];if(!rx)return;
+    abrir("slot",{n:ctx.n,q:ctx.q,
+      sl:{t:rx.t,tag:rx.tag,d:rx.d,done:ctx.sl?ctx.sl.done:false,video:rx.video,
+        etq:rx.etq.slice(),estrelas:0,fotos:(ctx.fotos||[]).slice(),
+        passos:rx.passos.slice(),syn:rx.syn.slice(),fit:rx.fit.slice()},
+      fotos:(ctx.fotos||[]).slice(),passos:rx.passos.slice(),syn:rx.syn.slice(),
+      fit:rx.fit.slice(),etq:rx.etq.slice(),estrelas:0});
+    aviso("Treino copiado. Ajuste o que quiser e salve.");return}
+
+  if(ds.etqx!=null&&ds.etqx!==""){ctx.etq.splice(+ds.etqx,1);
+    abrir("slot",Object.assign({},ctx,{sl:rascunhoSlot()}));return}
+  if(ds.etqsug){if(ctx.etq.indexOf(ds.etqsug)<0)ctx.etq.push(ds.etqsug);
+    abrir("slot",Object.assign({},ctx,{sl:rascunhoSlot()}));return}
+  if(id==="addEtq"){var ei=document.getElementById("fEtq");if(!ei)return;
+    var vs=ei.value.split(",");
+    for(var i=0;i<vs.length;i++){var vt=vs[i].trim().toLowerCase();
+      if(vt&&ctx.etq.indexOf(vt)<0)ctx.etq.push(vt)}
+    ei.value="";abrir("slot",Object.assign({},ctx,{sl:rascunhoSlot()}));return}
+  if(ds.etqver){abrir("porEtq",{etqNome:ds.etqver});return}
+  if(ds.irdia){var dd2=ds.irdia;fechar();sel=dd2;semana=startOfWeek(sel);aba="dia";render();return}
+
+  if(id==="moverEntr"){var tM=document.getElementById("fT");
+    if(tM&&tM.value.trim()){var dM=dia(sel),slM=dM.slots.slice();
+      while(slM.length<=ctx.n)slM.push(null);
+      var vM=document.getElementById("fV");
+      slM[ctx.n]={t:tM.value.trim(),tag:document.getElementById("fTag").value,
+        d:document.getElementById("fD").value,done:ctx.sl?ctx.sl.done:false,
+        fotos:(ctx.fotos||[]).slice(),passos:(ctx.passos||[]).slice(),syn:(ctx.syn||[]).slice(),
+        fit:(ctx.fit||[]).slice(),etq:(ctx.etq||[]).slice(),estrelas:ctx.estrelas||0,video:vM?vM.value.trim():""};
+      setDia(sel,{slots:slM})}
+    var nM=ctx.n;abrir("mover",{n:nM});return}
+
+  if(ds.um){var dest=ds.um,qualModo=ctx.modo;
+    if(qualModo==="mover"){var nn=ctx.n,o1=dia(sel),s1=o1.slots.slice(),mv=s1[nn];
+      if(!mv){fechar();render();return}
+      s1[nn]=null;
+      while(s1.length>3&&s1[s1.length-1]===null)s1.pop();
+      setDia(sel,{slots:s1});
+      var o2=dia(dest),s2=o2.slots.slice(),pos=-1;
+      while(s2.length<3)s2.push(null);
+      for(var i=0;i<s2.length;i++)if(!s2[i]){pos=i;break}
+      if(pos<0){pos=s2.length;s2.push(null)}
+      s2[pos]=mv;setDia(dest,{slots:s2});
+      fechar();sel=dest;semana=startOfWeek(sel);aba="dia";render();
+      aviso("Treino movido para "+rot(dest));return}
+    if(qualModo==="moverdia"){var o3=dia(sel),al=dia(dest);
+      setDia(dest,{tipo:o3.tipo,titulo:o3.titulo,slots:o3.slots.slice(),
+        human:o3.human.map(function(x){return {id:uid(),t:x.t,done:x.done}}),
+        nota:o3.nota||al.nota});
+      delete S.days[sel];salvar();
+      fechar();sel=dest;semana=startOfWeek(sel);aba="dia";render();
+      aviso("Dia movido para "+rot(dest));return}
+    return}
   if(ds.alvo){var i=ctx.alvos.indexOf(ds.alvo);
     if(i<0){ctx.alvos.push(ds.alvo);el.className="gcell on"}else{ctx.alvos.splice(i,1);el.className="gcell"}return}
 
   if(id==="fecha"){fechar();return}
   if(id==="okSlot"){var t=document.getElementById("fT").value.trim();if(!t)return;
     var d=dia(sel),sl=d.slots.slice();while(sl.length<=ctx.n)sl.push(null);
+    var vEl=document.getElementById("fV");
     sl[ctx.n]={t:t,tag:document.getElementById("fTag").value,d:document.getElementById("fD").value,
       done:ctx.sl?ctx.sl.done:false,fotos:(ctx.fotos||[]).slice(),passos:(ctx.passos||[]).slice(),
-      syn:(ctx.syn||[]).slice()};
+      syn:(ctx.syn||[]).slice(),fit:(ctx.fit||[]).slice(),
+      etq:(ctx.etq||[]).slice(),estrelas:ctx.estrelas||0,
+      video:vEl?vEl.value.trim():""};
+    pararRec();
     setDia(sel,{slots:sl});fechar();render();aviso("Entrada salva");return}
   if(id==="okHum"){var t=document.getElementById("fH").value.trim();if(!t)return;
     var d=dia(sel);setDia(sel,{human:d.human.concat([{id:uid(),t:t,done:false}])});fechar();render();return}
@@ -1493,7 +1863,9 @@ document.addEventListener("click",function(e){
   if(id==="okCopiar"){var org=dia(sel);
     ctx.alvos.forEach(function(dt){var alvo=dia(dt);
       setDia(dt,{tipo:org.tipo,titulo:org.titulo,
-        slots:org.slots.map(function(x){return x?{t:x.t,tag:x.tag,d:x.d,done:false}:null}),
+        slots:org.slots.map(function(x){return x?{t:x.t,tag:x.tag,d:x.d,done:false,
+          etq:(x.etq||[]).slice(),video:x.video||"",estrelas:0,passos:(x.passos||[]).slice(),
+          syn:(x.syn||[]).slice(),fit:(x.fit||[]).slice()}:null}),
         human:org.human.map(function(x){return {id:uid(),t:x.t,done:false}}),nota:alvo.nota})});
     fechar();render();return}
   if(id==="okRepetir"){ctx.alvos.forEach(function(w){
@@ -1514,14 +1886,27 @@ document.addEventListener("click",function(e){
   if(ds.salvar){salvarAgora();return}
   if(ds.objs){abrir("objetivos",{cid:ds.objs});return}
   if(ds.synsala){synSel=+ds.synsala;aba="synsala";render();return}
-  if(id==="pickSyn"){abrir("synpick",{n:ctx.n,sl:rascunhoSlot(),fotos:(ctx.fotos||[]).slice(),
-    passos:(ctx.passos||[]).slice(),syn:(ctx.syn||[]).slice(),sala:null,q:""});return}
+  if(id==="pickSyn"){abrir("synpick",Object.assign(ctxBase(),{n:ctx.n,sl:rascunhoSlot(),
+    fotos:(ctx.fotos||[]).slice(),passos:(ctx.passos||[]).slice(),syn:(ctx.syn||[]).slice(),sala:null,q:""}));return}
+  if(id==="pickFit"){abrir("fitpick",Object.assign(ctxBase(),{n:ctx.n,sl:rascunhoSlot(),
+    fotos:(ctx.fotos||[]).slice(),passos:(ctx.passos||[]).slice(),syn:(ctx.syn||[]).slice(),curso:null,q:""}));return}
+  if(ds.fitcursopk){ctx.curso=(ctx.curso===+ds.fitcursopk)?null:+ds.fitcursopk;abrir("fitpick",ctx);return}
+  if(ds.fitpk){var fy=ctx.fit||[],ixf=fy.indexOf(ds.fitpk);
+    if(ixf>=0)fy.splice(ixf,1);else fy.push(ds.fitpk);
+    ctx.fit=fy;ctx.q=(document.getElementById("fqB")||{}).value||ctx.q;abrir("fitpick",ctx);return}
+  if(id==="okFitPick"){voltaSlot({q:""});return}
+  if(ds.fitcurso){fitSel=+ds.fitcurso;aba="fitcurso";render();return}
+  if(ds.fittg){fitSetOk(ds.fittg,!fitOk(ds.fittg));renderMain();return}
+  if(ds.fitex){abrir("fitex",{id:ds.fitex});return}
+  if(id==="okFitNota"){var vf=document.getElementById("fnO").value;
+    if(!S.fitNota)S.fitNota={};
+    if(vf.trim())S.fitNota[ctx.id]=vf;else delete S.fitNota[ctx.id];
+    marcar();fechar();renderMain();aviso("Salvo");return}
   if(ds.synsalapk){ctx.sala=(ctx.sala===+ds.synsalapk)?null:+ds.synsalapk;abrir("synpick",ctx);return}
   if(ds.synpk){var sy=ctx.syn||[],ix=sy.indexOf(ds.synpk);
     if(ix>=0)sy.splice(ix,1);else sy.push(ds.synpk);
     ctx.syn=sy;ctx.q=(document.getElementById("sqB")||{}).value||ctx.q;abrir("synpick",ctx);return}
-  if(id==="okSynPick"){abrir("slot",{n:ctx.n,sl:ctx.sl,fotos:(ctx.fotos||[]).slice(),
-    passos:(ctx.passos||[]).slice(),syn:(ctx.syn||[]).slice()});return}
+  if(id==="okSynPick"){voltaSlot({q:""});return}
   if(ds.syntg){synSetOk(ds.syntg,!synOk(ds.syntg));renderMain();return}
   if(ds.synex){abrir("synex",{id:ds.synex});return}
   if(id==="okSynNota"){var v=document.getElementById("snO").value;
@@ -1572,18 +1957,18 @@ document.addEventListener("click",function(e){
     var tt3=topById(ctx.tid);
     if(tt3)tt3.itens=tt3.itens.filter(function(x){return x.id!==ctx.et.id});
     marcar();fechar();renderMain();return}
-  if(id==="pickPasso"){abrir("passos",{n:ctx.n,sl:rascunhoSlot(),fotos:(ctx.fotos||[]).slice(),passos:(ctx.passos||[]).slice(),syn:(ctx.syn||[]).slice()});return}
+  if(id==="pickPasso"){abrir("passos",Object.assign(ctxBase(),{n:ctx.n,sl:rascunhoSlot(),fotos:(ctx.fotos||[]).slice(),passos:(ctx.passos||[]).slice(),syn:(ctx.syn||[]).slice()}));return}
   if(ds.passo){var ps=ctx.passos||[],ip=ps.indexOf(ds.passo);
     if(ip>=0)ps.splice(ip,1);else ps.push(ds.passo);
-    ctx.passos=ps;abrir("passos",{n:ctx.n,sl:ctx.sl,fotos:ctx.fotos,passos:ps,syn:ctx.syn});return}
-  if(id==="okPassos"){abrir("slot",{n:ctx.n,sl:ctx.sl,fotos:(ctx.fotos||[]).slice(),passos:(ctx.passos||[]).slice(),syn:(ctx.syn||[]).slice()});return}
-  if(id==="pickFoto"){abrir("escolhe",{n:ctx.n,sl:rascunhoSlot(),fotos:(ctx.fotos||[]).slice(),passos:(ctx.passos||[]).slice(),syn:(ctx.syn||[]).slice()});return}
+    ctx.passos=ps;abrir("passos",Object.assign(ctxBase(),{n:ctx.n,sl:ctx.sl,fotos:ctx.fotos,passos:ps,syn:ctx.syn}));return}
+  if(id==="okPassos"){voltaSlot();return}
+  if(id==="pickFoto"){abrir("escolhe",Object.assign(ctxBase(),{n:ctx.n,sl:rascunhoSlot(),fotos:(ctx.fotos||[]).slice(),passos:(ctx.passos||[]).slice(),syn:(ctx.syn||[]).slice()}));return}
   if(ds.marca){var ff=ctx.fotos||[],ix=ff.indexOf(ds.marca);
     if(ix>=0)ff.splice(ix,1);else ff.push(ds.marca);
-    ctx.fotos=ff;abrir("escolhe",{n:ctx.n,sl:ctx.sl,fotos:ff,passos:ctx.passos,syn:ctx.syn});return}
-  if(id==="okEscolhe"){abrir("slot",{n:ctx.n,sl:ctx.sl,fotos:(ctx.fotos||[]).slice(),passos:(ctx.passos||[]).slice(),syn:(ctx.syn||[]).slice()});return}
+    ctx.fotos=ff;abrir("escolhe",Object.assign(ctxBase(),{n:ctx.n,sl:ctx.sl,fotos:ff,passos:ctx.passos,syn:ctx.syn}));return}
+  if(id==="okEscolhe"){voltaSlot();return}
   if(ds.tiradel){var ff2=(ctx.fotos||[]).filter(function(x){return x!==ds.tiradel});
-    abrir("slot",{n:ctx.n,sl:rascunhoSlot(),fotos:ff2,passos:(ctx.passos||[]).slice(),syn:(ctx.syn||[]).slice()});return}
+    voltaSlot({sl:rascunhoSlot(),fotos:ff2});return}
   if(id==="novaFotoSlot"){document.getElementById("fotoSlotIn").click();return}
   if(ds.verfoto){abrirLupa(ds.verfoto,0);return}
   if(ds.lupav){var pv=ds.lupav.split("|");abrirLupa(pv[0],+pv[1]);return}
@@ -1735,7 +2120,8 @@ document.addEventListener("change",function(e){
       function(){aviso("Não consegui ler essa imagem")});
     return}
   if(e.target.id==="fotoSlotIn"&&e.target.files[0]){var aq=e.target.files[0];e.target.value="";
-    var rasc=rascunhoSlot(),nn=ctx.n,jaF=(ctx.fotos||[]).slice(),jaP=(ctx.passos||[]).slice(),jaS=(ctx.syn||[]).slice();
+    var rasc=rascunhoSlot(),nn=ctx.n,jaF=(ctx.fotos||[]).slice(),jaP=(ctx.passos||[]).slice(),jaS=(ctx.syn||[]).slice(),
+        jaFit=(ctx.fit||[]).slice(),jaEt=(ctx.etq||[]).slice(),jaEs=ctx.estrelas||0;
     aviso("Preparando a foto…");
     encolher(aq,1600).then(function(blob){
       var nid="f"+Date.now()+uid();
@@ -1743,7 +2129,7 @@ document.addEventListener("change",function(e){
         try{urlsFoto[nid]=URL.createObjectURL(blob)}catch(e){}
         DOC.biblio=(DOC.biblio||[]).concat([{id:nid,titulo:rasc.t||"Foto do treino",
           tags:["treino"],nota:"",data:sel}]);marcar();
-        jaF.push(nid);abrir("slot",{n:nn,sl:rasc,fotos:jaF,passos:jaP,syn:jaS});
+        jaF.push(nid);abrir("slot",{n:nn,sl:rasc,fotos:jaF,passos:jaP,syn:jaS,fit:jaFit,etq:jaEt,estrelas:jaEs});
         subirFoto(nid,blob).then(function(u){
           if(u){var alvo=bibItem(nid);if(alvo){alvo.url=u;marcar()}}},function(){})})}).catch(function(e){
       aviso("Não deu certo");
@@ -1772,6 +2158,11 @@ document.addEventListener("input",function(e){
   if(e.target.id==="sqB"){ctx.q=e.target.value;var cur0=e.target.selectionStart;
     abrir("synpick",ctx);var nv0=document.getElementById("sqB");
     if(nv0){nv0.focus();try{nv0.setSelectionRange(cur0,cur0)}catch(x){}}return}
+  if(e.target.id==="fqB"){ctx.q=e.target.value;var cf0=e.target.selectionStart;
+    abrir("fitpick",ctx);var nf0=document.getElementById("fqB");
+    if(nf0){nf0.focus();try{nf0.setSelectionRange(cf0,cf0)}catch(x){}}return}
+  if(e.target.id==="buscaEx"){ctx.q=e.target.value;
+    var rb=document.getElementById("resBusca");if(rb)rb.innerHTML=resBuscaHTML(ctx.q);return}
   if(e.target.id==="buscaBib"){buscaBib=e.target.value;
     var cur=e.target.selectionStart;renderMain();
     var nv=document.getElementById("buscaBib");
