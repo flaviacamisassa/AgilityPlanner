@@ -156,6 +156,18 @@ label.f{display:block;margin-top:10px}
 .objc.on{background:var(--h2);border-color:var(--h2);color:#1A3A38}
 .objt{font-size:14px;line-height:1.4;flex:1;text-align:left}
 .objt.feito{opacity:.62;text-decoration:line-through}
+.nvar{position:absolute;right:6px;top:6px;background:var(--ink);color:#fff;font-size:11px;font-weight:600;
+  border-radius:99px;min-width:22px;height:22px;line-height:22px;text-align:center;padding:0 6px}
+.vtiras{display:flex;gap:7px;overflow-x:auto;padding:8px 0 2px;scrollbar-width:none}
+.vtiras::-webkit-scrollbar{display:none}
+.vt{flex:0 0 auto;width:62px;border-radius:7px;overflow:hidden;border:2px solid transparent;padding:0;background:none}
+.vt.on{border-color:#fff}
+.vt img{width:62px;height:46px;object-fit:cover;display:block}
+.vt span{display:block;font-size:9px;color:#ccc;padding:2px 0;text-align:center;white-space:nowrap;overflow:hidden}
+.vrow{display:flex;gap:9px;align-items:center;background:var(--white);border:1.5px solid var(--grid);
+  border-radius:8px;padding:8px;margin-bottom:7px}
+.vrow img{width:58px;height:44px;object-fit:cover;border-radius:5px;flex:0 0 58px;display:block}
+.vrow input{margin-top:0}
 .etqs{display:flex;gap:4px;flex-wrap:wrap;margin:3px 0}
 .etqs i{font-style:normal;font-size:10.5px;font-weight:600;text-transform:uppercase;letter-spacing:.03em;
   border:1px solid var(--grid);color:var(--ink2);border-radius:99px;padding:2px 7px;white-space:nowrap}
@@ -363,6 +375,10 @@ function casaBusca(f,q){if(!q)return true;q=q.toLowerCase();
   if((f.nota||"").toLowerCase().indexOf(q)>=0)return true;
   var t=tagsDe(f),i;for(i=0;i<t.length;i++)if(t[i].toLowerCase().indexOf(q)>=0)return true;
   return false}
+function varsDe(f){return (f&&f.vars)?f.vars:[]}
+function fotosDe(f){var o=[{id:f.id,t:f.rot||"",nota:"",url:f.url}];
+  varsDe(f).forEach(function(v){o.push(v)});return o}
+function urlVar(v){return urlsFoto[v.id]||v.url||""}
 function bibItem(id){var b=DOC.biblio||[],i;for(i=0;i<b.length;i++)if(b[i].id===id)return b[i];return null}
 function urlFoto(id){if(urlsFoto[id])return urlsFoto[id];
   var it=bibItem(id);return (it&&it.url)?it.url:""}
@@ -385,14 +401,15 @@ function apagarFotoRemota(id){
 function subirPendentes(){
   if(!SYNC||!sb)return;
   var b=DOC.biblio||[],fila=[],i;
-  for(i=0;i<b.length;i++)if(!b[i].url)fila.push(b[i]);
+  for(i=0;i<b.length;i++){if(!b[i].url)fila.push(b[i]);
+    varsDe(b[i]).forEach(function(v){if(!v.url)fila.push(v)})}
   if(!fila.length)return;
   fila.slice(0,6).forEach(function(it){
     pegarFoto(it.id).then(function(blob){
       if(!blob)return;
       return subirFoto(it.id,blob).then(function(u){
         if(!u)return;
-        var alvo=bibItem(it.id);if(alvo){alvo.url=u;marcar();if(aba==="pistas")renderMain()}})})
+        it.url=u;marcar();if(aba==="pistas")renderMain()})})
     .catch(function(){})})}
 function carregarFotos(ids,depois){var falta=[],i;
   for(i=0;i<ids.length;i++)if(!urlFoto(ids[i])&&falta.indexOf(ids[i])<0)falta.push(ids[i]);
@@ -468,9 +485,12 @@ function rascSynEx(){var t=document.getElementById("seT"),u=document.getElementB
     _t:t?t.value:"",_u:u?u.value:"",_o:o?o.value:""}}
 function rascunhoFoto(){var t=document.getElementById("bTit"),n=document.getElementById("bNota");
   var base=ctx.foto||{};
+  var vv=(ctx.vars||[]).slice();
+  var cps=document.querySelectorAll("[data-vnome]");
+  for(var z=0;z<cps.length;z++){var ix=+cps[z].dataset.vnome;if(vv[ix])vv[ix].t=cps[z].value}
   return {foto:{id:base.id,titulo:t?t.value:(base.titulo||""),nota:n?n.value:(base.nota||""),
-    data:base.data,url:base.url,tags:base.tags,tag:base.tag},
-    etq:(ctx.etq||[]).slice(),pendente:ctx.pendente}}
+    data:base.data,url:base.url,tags:base.tags,tag:base.tag,vars:base.vars},
+    etq:(ctx.etq||[]).slice(),vars:vv,pendente:ctx.pendente}}
 function rascunhoSlot(){var t=document.getElementById("fT"),g=document.getElementById("fTag"),dd=document.getElementById("fD");
   if(!t)return ctx.sl||{t:"",tag:"outro",d:"",done:false};
   return {t:t.value,tag:g?g.value:"outro",d:dd?dd.value:"",done:ctx.sl?ctx.sl.done:false}}
@@ -1006,7 +1026,7 @@ function viewSynSala(){var ci=synSel;if(ci==null||!SYN_CAT.c[ci]){aba="synergy";
   return h}
 
 /* ---------- biblioteca de pistas ---------- */
-var filtroBib=[], buscaBib="", filtroPick=[];
+var filtroBib=[], buscaBib="", filtroPick=[], lupaId=null, lupaVi=0;
 
 function barraFiltro(sel,prefixo){var tg=todasTags(),h="",i;
   if(!tg.length)return "";
@@ -1019,8 +1039,8 @@ function barraFiltro(sel,prefixo){var tg=todasTags(),h="",i;
 
 function viewBiblio(){var b=DOC.biblio||[];
   var h='<div class="card"><div class="disp" style="font-size:26px;line-height:1">Pistas e montagens</div>'+
-   '<p style="font-size:13px;color:var(--ink2);margin:6px 0 0">Suas fotos de percursos e montagens. Marque cada uma com etiquetas — campeonato, juiz, tipo — e filtre por elas.</p></div>'+
-   '<button class="btn" id="addFoto">+ Adicionar foto</button>'+
+   '<p style="font-size:13px;color:var(--ink2);margin:6px 0 0">Percursos e montagens. Cada pista pode guardar várias imagens da mesma montagem. Marque com etiquetas — campeonato, juiz, tipo — e filtre por elas.</p></div>'+
+   '<button class="btn" id="addFoto">+ Adicionar pista</button>'+
    '<input type="file" id="fotoIn" accept="image/*" style="display:none">';
   if(!b.length)return h+'<p style="font-size:13px;color:var(--ink2)">Nada guardado ainda. Tire foto do percurso no treino, ou da folha de pista, e guarde aqui.</p>';
   h+='<input type="text" id="buscaBib" value="'+esc(buscaBib)+'" placeholder="Buscar por título, etiqueta ou anotação" style="margin-bottom:10px">';
@@ -1033,7 +1053,9 @@ function viewBiblio(){var b=DOC.biblio||[];
   for(i=0;i<vis.length;i++){var f=vis[i],u=urlFoto(f.id);ids.push(f.id);
     var tg=tagsDe(f);
     h+='<button class="fcard" data-verfoto="'+f.id+'">'+
+      '<span style="position:relative;display:block">'+
       (u?'<img src="'+u+'" alt="'+esc(f.titulo)+'">':'<div class="fsemfoto">a foto está em outro aparelho</div>')+
+      (varsDe(f).length?'<b class="nvar">'+(varsDe(f).length+1)+'</b>':"")+'</span>'+
       '<span class="ft"><span class="rowt" style="font-size:14px">'+esc(f.titulo||"Sem título")+'</span>'+
       etqHTML(tg)+
       '<span class="rowd">'+rot(f.data)+'</span></span></button>'}
@@ -1041,22 +1063,37 @@ function viewBiblio(){var b=DOC.biblio||[];
   carregarFotos(ids,function(mudou){if(mudou&&aba==="pistas")renderMain()});
   return h}
 
-function abrirLupa(id){var b=DOC.biblio||[],f=null,i;
+function abrirLupa(id,vi){var b=DOC.biblio||[],f=null,i;
   for(i=0;i<b.length;i++)if(b[i].id===id)f=b[i];
   if(!f)return;
-  var el=document.getElementById("lupa"),u=urlFoto(id);
-  el.innerHTML=(u?'<img src="'+u+'" alt="'+esc(f.titulo)+'">':'<p style="color:#fff">A foto está salva em outro aparelho.</p>')+
-    '<div style="max-width:640px;width:100%;margin-top:12px;color:#fff">'+
-    '<div class="disp" style="font-size:20px">'+esc(f.titulo||"Sem título")+'</div>'+
+  var fs=fotosDe(f);vi=vi||0;if(vi>=fs.length)vi=0;
+  lupaId=id;lupaVi=vi;
+  var at=fs[vi],u=urlVar(at);
+  var el=document.getElementById("lupa");
+  var h=(u?'<img src="'+u+'" alt="'+esc(f.titulo)+'">'
+         :'<p style="color:#fff">Esta imagem está salva em outro aparelho.</p>');
+  h+='<div style="max-width:640px;width:100%;margin-top:10px;color:#fff">';
+  if(fs.length>1){h+='<div class="vtiras">';
+    for(i=0;i<fs.length;i++){var uu=urlVar(fs[i]);
+      h+='<button class="vt'+(i===vi?" on":"")+'" data-lupav="'+id+'|'+i+'">'+
+        (uu?'<img src="'+uu+'">':'<span style="height:46px;display:block;background:#333"></span>')+
+        '<span>'+esc(fs[i].t||(i===0?"principal":"var "+i))+'</span></button>'}
+    h+='</div>'}
+  h+='<div class="disp" style="font-size:20px;margin-top:6px">'+esc(f.titulo||"Sem título")+
+      (fs.length>1?' <span class="mono tiny" style="color:#bbb">'+(vi+1)+'/'+fs.length+'</span>':"")+'</div>'+
+    (at.t&&vi>0?'<p style="font-size:14px;color:#ddd;margin:3px 0 0">'+esc(at.t)+'</p>':"")+
     '<p class="mono tiny" style="color:#bbb;margin:4px 0 0">'+rot(f.data)+'</p>'+
     etqHTML(tagsDe(f),true)+
+    (at.nota?'<p style="font-size:14px;margin:8px 0 0;white-space:pre-wrap;color:#eee">'+esc(at.nota)+'</p>':"")+
     (f.nota?'<p style="font-size:14px;margin:8px 0 0;white-space:pre-wrap">'+esc(f.nota)+'</p>':"")+
     '<div style="display:flex;gap:8px;margin-top:14px">'+
     '<button class="btn line" data-editfoto="'+id+'" style="flex:1;margin:0;background:transparent;color:#fff;border-color:#888;border-style:solid">Editar</button>'+
     '<button class="btn line" data-delfoto="'+id+'" style="flex:0 0 90px;margin:0;background:transparent;color:#E06A5C;border-color:#888;border-style:solid">Apagar</button>'+
     '<button class="btn line" id="fecharLupa" style="flex:0 0 90px;margin:0;background:transparent;color:#fff;border-color:#888;border-style:solid">Fechar</button>'+
     '</div></div>';
-  el.className="on"}
+  el.innerHTML=h;el.className="on";
+  carregarFotos(fs.map(function(x){return x.id}),function(m){
+    if(m&&document.getElementById("lupa").className==="on"&&lupaId===id)abrirLupa(id,lupaVi)})}
 
 function viewMais(){
   var nd=Object.keys(S.days).length,pf=perfilAtual();
@@ -1244,7 +1281,9 @@ function abrir(modo,extra){ctx=extra||{};ctx.modo=modo;
       else{h+='<p style="font-size:13px;color:var(--ink2);margin:0 0 10px">Toque para marcar. Pode escolher mais de uma.</p><div class="galeria">';
         for(var q=0;q<vis2.length;q++){var fb=vis2[q],u2=urlFoto(fb.id),on2=sel2.indexOf(fb.id)>=0;ids2.push(fb.id);
           h+='<button class="fcard'+(on2?" sel":"")+'" data-marca="'+fb.id+'">'+
+            '<span style="position:relative;display:block">'+
             (u2?'<img src="'+u2+'">':'<div class="fsemfoto">outro aparelho</div>')+
+            (varsDe(fb).length?'<b class="nvar">'+(varsDe(fb).length+1)+'</b>':"")+'</span>'+
             '<span class="ft"><span class="rowt" style="font-size:13px">'+esc(fb.titulo||"Sem título")+'</span>'+
             etqHTML(tagsDe(fb))+
             '</span></button>'}
@@ -1273,8 +1312,17 @@ function abrir(modo,extra){ctx=extra||{};ctx.modo=modo;
         h+='<button class="chip" data-etqadd="'+esc(sug[q])+'" style="border-color:'+cs2[0]+';color:'+cs2[0]+'">'+esc(sug[q])+'</button>'}
       h+='</div>'}
     h+='<label class="f" style="margin-top:12px"><span class="tiny mono">Anotações</span>'+
-      '<textarea id="bNota" rows="4" placeholder="O que treinar nessa pista, onde ele costuma errar, como conduzir.">'+esc(f.nota)+'</textarea></label>'+
-      '<button class="btn solid" id="okFoto" style="margin-top:14px">Salvar</button>'}
+      '<textarea id="bNota" rows="4" placeholder="O que treinar nessa pista, onde ele costuma errar, como conduzir.">'+esc(f.nota)+'</textarea></label>';
+    var vrs=ctx.vars||varsDe(f).slice();ctx.vars=vrs;
+    h+='<p class="tiny mono" style="margin-top:14px">Variações da mesma montagem</p>'+
+      '<p style="font-size:12px;color:var(--ink2);margin:3px 0 7px">A montagem fica igual e só mudam os números ou a linha. Guarde todas aqui, na mesma pista.</p>';
+    for(var q=0;q<vrs.length;q++){var uv=urlVar(vrs[q]);
+      h+='<div class="vrow">'+(uv?'<img src="'+uv+'">':'<span class="fsemfoto" style="width:58px;height:44px;font-size:8px;border-radius:5px">outro aparelho</span>')+
+        '<input type="text" data-vnome="'+q+'" value="'+esc(vrs[q].t||"")+'" placeholder="Ex: variação '+(q+1)+'" style="flex:1">'+
+        '<button class="del" data-vardel="'+q+'" style="flex:0 0 32px">\u00d7</button></div>'}
+    h+='<button class="btn line" id="addVar" style="border-style:solid">+ Adicionar variação</button>'+
+      '<input type="file" id="varIn" accept="image/*" multiple style="display:none">'+
+      '<button class="btn solid" id="okFoto" style="margin-top:8px">Salvar</button>'}
   else if(modo==="objetivos"){var cc=caoById(ctx.cid),ob=(cc&&cc.objetivos)||[];
     h+='<p style="font-size:13px;color:var(--ink2);margin:0 0 10px">As metas grandes com o '+esc(cc?cc.nome:"cão")+' — o que você quer ter conquistado daqui a alguns meses.</p>';
     for(var q=0;q<ob.length;q++)
@@ -1537,8 +1585,13 @@ document.addEventListener("click",function(e){
   if(ds.tiradel){var ff2=(ctx.fotos||[]).filter(function(x){return x!==ds.tiradel});
     abrir("slot",{n:ctx.n,sl:rascunhoSlot(),fotos:ff2,passos:(ctx.passos||[]).slice(),syn:(ctx.syn||[]).slice()});return}
   if(id==="novaFotoSlot"){document.getElementById("fotoSlotIn").click();return}
-  if(ds.verfoto){abrirLupa(ds.verfoto);return}
+  if(ds.verfoto){abrirLupa(ds.verfoto,0);return}
+  if(ds.lupav){var pv=ds.lupav.split("|");abrirLupa(pv[0],+pv[1]);return}
   if(id==="addFoto"){document.getElementById("fotoIn").click();return}
+  if(id==="addVar"){ctx._rasc=rascunhoFoto();document.getElementById("varIn").click();return}
+  if(ds.vardel){var vr=rascunhoFoto();vr.vars.splice(+ds.vardel,1);
+    if(ctx.foto&&ctx.foto.id){var al=bibItem(ctx.foto.id);if(al)al.vars=vr.vars.slice();marcar()}
+    abrir("foto",vr);return}
   if(ds.ftag){var ix=filtroBib.indexOf(ds.ftag);
     if(ix>=0)filtroBib.splice(ix,1);else filtroBib.push(ds.ftag);
     renderMain();return}
@@ -1561,6 +1614,8 @@ document.addEventListener("click",function(e){
     document.getElementById("lupa").className="";abrir("foto",{foto:fx});return}
   if(ds.delfoto){if(!confirm("Apagar esta foto?"))return;
     DOC.biblio=(DOC.biblio||[]).filter(function(x){return x.id!==ds.delfoto});
+    var alvoD=bibItem(ds.delfoto);
+    varsDe(alvoD).forEach(function(v){apagarFoto(v.id);apagarFotoRemota(v.id);delete urlsFoto[v.id]});
     apagarFoto(ds.delfoto);apagarFotoRemota(ds.delfoto);delete urlsFoto[ds.delfoto];
     document.getElementById("lupa").className="";marcar();renderMain();aviso("Foto apagada");return}
   if(id==="okFoto"){var tit=document.getElementById("bTit").value.trim();
@@ -1569,12 +1624,15 @@ document.addEventListener("click",function(e){
     resto.split(",").map(function(x){return x.trim()}).filter(function(x){return x})
       .forEach(function(x){if(etqF.indexOf(x)<0)etqF.push(x)});
     var nt=document.getElementById("bNota").value;
+    var vF=(ctx.vars||[]).slice();
+    var cps2=document.querySelectorAll("[data-vnome]");
+    for(var z2=0;z2<cps2.length;z2++){var ix2=+cps2[z2].dataset.vnome;if(vF[ix2])vF[ix2].t=cps2[z2].value}
     if(ctx.foto&&ctx.foto.id){DOC.biblio=DOC.biblio.map(function(x){return x.id===ctx.foto.id?
-      {id:x.id,titulo:tit,tags:etqF,nota:nt,data:x.data,url:x.url}:x});
-      fechar();marcar();renderMain();aviso("Foto salva");return}
+      {id:x.id,titulo:tit,tags:etqF,nota:nt,data:x.data,url:x.url,vars:vF}:x});
+      fechar();marcar();renderMain();aviso("Pista salva");return}
     if(!ctx.pendente)return;
     var blobF=ctx.pendente.blob;   /* guarda antes: fechar() limpa o ctx */
-    var nova={id:ctx.pendente.id,titulo:tit||"Sem título",tags:etqF,nota:nt,data:hoje()};
+    var nova={id:ctx.pendente.id,titulo:tit||"Sem título",tags:etqF,nota:nt,data:hoje(),vars:vF};
     guardarFoto(nova.id,blobF).then(function(){
       try{urlsFoto[nova.id]=URL.createObjectURL(blobF)}catch(e){}
       DOC.biblio=(DOC.biblio||[]).concat([nova]);marcar();
@@ -1644,6 +1702,26 @@ document.addEventListener("click",function(e){
 });
 
 document.addEventListener("change",function(e){
+  if(e.target.id==="varIn"&&e.target.files.length){
+    var arqs=[].slice.call(e.target.files);e.target.value="";
+    var base=ctx._rasc||rascunhoFoto();
+    aviso(arqs.length>1?"Preparando "+arqs.length+" imagens…":"Preparando a imagem…");
+    var novas=[];
+    arqs.reduce(function(ch,aq){return ch.then(function(){
+      return encolher(aq,1600).then(function(blob){
+        var vid="v"+Date.now()+uid();
+        return guardarFoto(vid,blob).then(function(){
+          try{urlsFoto[vid]=URL.createObjectURL(blob)}catch(e){}
+          novas.push({id:vid,t:"",nota:"",url:""});
+          return subirFoto(vid,blob).then(function(u){
+            if(u)novas[novas.length-1].url=u},function(){})})})})},Promise.resolve())
+    .then(function(){
+      base.vars=(base.vars||[]).concat(novas);
+      if(base.foto&&base.foto.id){var al2=bibItem(base.foto.id);if(al2){al2.vars=base.vars.slice()}}
+      marcar();abrir("foto",base);
+      aviso(novas.length>1?novas.length+" variações guardadas":"Variação guardada")},
+      function(){aviso("Não consegui ler alguma imagem");abrir("foto",base)});
+    return}
   if(e.target.id==="fotoCaoIn"&&e.target.files[0]){var aC=e.target.files[0];e.target.value="";
     var cid=ctx.caoFoto||P.caoAtual;ctx={};
     aviso("Preparando a foto…");
