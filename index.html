@@ -14,7 +14,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2316242E'/%3E%3Crect x='14' y='16' width='36' height='10' rx='2' fill='%23F2C230'/%3E%3Crect x='14' y='38' width='36' height='10' rx='2' fill='%232E6B52'/%3E%3C/svg%3E">
 <style>
 :root{
-  --paper:#E7EAE3; --deep:#DCE0D7; --grid:#C9CFC2; --ink:#16242E; --ink2:#41525C;
+  --paper:#E7EAE3; --deep:#DCE0D7; --grid:#C9CFC2; --ink:#16242E; --ink2:#2E3F49;
   --zone:#F2C230; --ring:#2E6B52; --flag:#C2413C; --rest:#8C93A1; --white:#FBFBF8;
   --panel:#16242E; --panelInk:#FBFBF8;
   --h1:#149B96; --h2:#F5C53D; --h3:#0C6F6C; --faixa:#CFEBE8;
@@ -69,8 +69,8 @@ main{padding:0 18px}
 .row.done .chk{background:var(--ring);color:var(--white);border-color:var(--ring)}
 .rowmain{flex:1;text-align:left;padding:10px 12px;min-width:0}
 .rowt{font-family:var(--disp);font-weight:600;font-size:17px;line-height:1.1;display:block;overflow:hidden;text-overflow:ellipsis}
-.row.done .rowt{opacity:.55}
-.rowd{font-size:12px;color:var(--ink2);margin-top:2px}
+.row.done .rowt{opacity:.72}
+.rowd{font-size:12.5px;color:var(--ink2);margin-top:3px;line-height:1.35}
 .del{flex:0 0 38px;font-family:var(--disp);font-size:20px;color:var(--grid)}
 .empty{width:100%;text-align:left;border:1.5px dashed var(--ink2);border-radius:6px;padding:14px 12px;margin-bottom:8px;
   font-family:var(--disp);font-size:15px;color:var(--ink2);display:flex;gap:12px}
@@ -184,6 +184,9 @@ label.f{display:block;margin-top:10px}
   border:1px solid;border-radius:99px;padding:2px 8px;background:transparent;cursor:pointer}
 .linx .vid{font-size:11px;font-weight:600;color:var(--flag);text-decoration:none;border:1px solid var(--flag);
   border-radius:99px;padding:2px 8px}
+.lupa{border:1.5px solid var(--grid);background:var(--white);color:var(--ink);border-radius:99px;
+  width:30px;height:30px;font-size:16px;line-height:1;cursor:pointer;margin-left:auto;flex:0 0 auto}
+.lupa:hover{border-color:var(--ink)}
 .micb{border:1.5px solid var(--ink);background:var(--white);color:var(--ink);border-radius:99px;
   padding:4px 11px;font-size:11.5px;font-weight:600;cursor:pointer;margin-left:auto}
 .micb.rec{background:var(--flag);color:#fff;border-color:var(--flag)}
@@ -318,12 +321,26 @@ function hoje(){return ymd(new Date())}
 var TIPOS={escola:{l:"Escola",c:"var(--zone)"},conducao:{l:"Condução",c:"var(--ring)"},
   fazenda:{l:"Fazenda",c:"#7A8B3C"},forte:{l:"Fortalecimento",c:"#A8552F"},
   livre:{l:"Livre",c:"var(--ink2)"},descanso:{l:"Descanso",c:"var(--rest)"},prova:{l:"Prova",c:"var(--flag)"}};
-var METRICAS={slalom:"Slalom",passarela:"Passarela",rampa:"Rampa",largada:"Largada / 1º salto",
-  nana:"Jump nana",forca:"Fortalecimento",conducao:"Condução de pista",mental:"Trabalho mental",outro:"Outro"};
-var ATALHOS=[["Slalom em velocidade","slalom"],["Passarela — distância e velocidade","passarela"],
-  ["Passarela — curvas fechadas","passarela"],["Passarela — comandos","passarela"],["Rampa","rampa"],
-  ["Primeiro salto / largada","largada"],["Jump nana — direita","nana"],["Fortalecimento","forca"],
-  ["Condução de pista","conducao"],["Trabalho mental","mental"]];
+var MET_PADRAO=[["slalom","Slalom"],["passarela","Passarela"],["rampa","Rampa"],["largada","Largada / 1º salto"],
+  ["nana","Jump nana"],["forca","Fortalecimento"],["conducao","Condução de pista"],["mental","Trabalho mental"]];
+function metLista(){var L=(DOC&&DOC.metricas&&DOC.metricas.length)?DOC.metricas:MET_PADRAO;
+  var out=[],i,vis={};
+  for(i=0;i<L.length;i++){if(!L[i]||!L[i][0]||vis[L[i][0]])continue;vis[L[i][0]]=1;out.push([L[i][0],L[i][1]||L[i][0]])}
+  if(!vis.outro)out.push(["outro","Outro"]);
+  return out}
+function metNome(k){var L=metLista(),i;
+  for(i=0;i<L.length;i++)if(L[i][0]===k)return L[i][1];
+  if(!k||k==="outro")return "Outro";
+  return k.charAt(0).toUpperCase()+k.slice(1)}
+function metChave(nome){var b=nome.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"")
+    .replace(/[^a-z0-9]+/g,"").slice(0,18);
+  return b||("m"+Date.now().toString(36))}
+function metSalvar(L){DOC.metricas=L;marcar()}
+function metEmUso(k){var dt,i,n=0,cid;
+  for(cid in DOC.dados){var dd=DOC.dados[cid]||{};
+    for(dt in (dd.days||{})){var sl=dd.days[dt].slots||[];
+      for(i=0;i<sl.length;i++)if(sl[i]&&sl[i].tag===k)n++}}
+  return n}
 function uid(){return Math.random().toString(36).slice(2,9)}
 function diaVazio(){return {tipo:null,titulo:"",slots:[null,null,null],human:[],nota:""}}
 
@@ -412,22 +429,23 @@ function buscaHist(q){var h=historico();
   if(!q||!q.trim())return h;
   var ps=q.toLowerCase().split(/\s+/);
   return h.filter(function(x){
-    var alvo=(x.t+" "+x.d+" "+x.etq.join(" ")+" "+x.lig.join(" ")+" "+(METRICAS[x.tag]||"")).toLowerCase();
+    var alvo=(x.t+" "+x.d+" "+x.etq.join(" ")+" "+x.lig.join(" ")+" "+metNome(x.tag)).toLowerCase();
     for(var i=0;i<ps.length;i++)if(alvo.indexOf(ps[i])<0)return false;
     return true})}
 var RESB=[];
 function resBuscaHTML(q){var r=buscaHist(q),h="",i;
-  if(!q||!q.trim()){RESB=[];
-    return '<p class="tiny" style="color:var(--ink2);margin:0 0 6px">Escreva uma palavra \u2014 passarela, slalom, o nome de um juiz \u2014 para achar treinos que voc\u00ea j\u00e1 registrou e reaproveitar.</p>'}
-  if(!r.length){RESB=[];return '<p class="tiny" style="color:var(--ink2);margin:0 0 6px">Nada encontrado.</p>'}
+  if(!q||!q.trim()){RESB=[];return ""}
+  if(!r.length){RESB=[];return '<p style="font-size:13px;color:var(--ink2);margin:0">Nada encontrado.</p>'}
   RESB=r.slice(0,40);
-  h='<p class="tiny mono" style="color:var(--ink2);margin:0 0 6px">'+r.length+' treino'+(r.length>1?"s":"")+'. Toque para reaproveitar.</p>';
+  h='<p class="tiny mono" style="margin:0 0 6px">'+r.length+' treino'+(r.length>1?"s":"")+'</p>';
   for(i=0;i<RESB.length;i++){var x=RESB[i];
-    h+='<button class="hitem" data-reuse="'+i+'">'+
-      '<span style="display:flex;gap:8px;align-items:center;width:100%"><span class="rowt" style="font-size:13.5px;flex:1">'+esc(x.t)+'</span>'+
-      (x.estrelas?estrHTML(x.estrelas,false):"")+'</span>'+
-      '<span class="tiny mono" style="color:var(--ink2)">'+rot(x.data)+(x.d?' \u00b7 '+esc(x.d.length>60?x.d.slice(0,60)+"\u2026":x.d):"")+'</span>'+
-      (x.etq.length?etqHTML(x.etq):"")+'</button>'}
+    h+='<div class="row" style="border-color:var(--grid)">'+
+      '<button class="rowmain" data-irdia="'+x.data+'">'+
+      '<span class="rowt" style="font-size:15px">'+esc(x.t)+'</span>'+
+      '<span class="rowd">'+rot(x.data)+(x.estrelas?' \u00b7 '+new Array(x.estrelas+1).join("\u2605"):"")+
+        (x.d?' \u00b7 '+esc(x.d.length>50?x.d.slice(0,50)+"\u2026":x.d):"")+'</span>'+
+      (x.etq.length?etqHTML(x.etq):"")+'</button>'+
+      '<button class="del" data-usaqui="'+i+'" style="color:var(--h3);font-size:21px;font-weight:600">+</button></div>'}
   return h}
 function linhaExtra(s,i){var e=etqSlot(s),h="",q;
   if(!e.length&&!s.estrelas&&!s.video)return "";
@@ -524,15 +542,15 @@ function carregarFotos(ids,depois){var falta=[],i,achou=false;
 
 /* ---------- temas ---------- */
 var TEMAS={
- areia:{n:"Areia",v:{paper:"#F6F1E7",deep:"#EBE3D4",grid:"#DCD2BF",ink:"#2A2118",ink2:"#6B5D4A",
+ areia:{n:"Areia",v:{paper:"#F6F1E7",deep:"#EBE3D4",grid:"#DCD2BF",ink:"#2A2118",ink2:"#4A3E2E",
    zone:"#E0A32B",ring:"#4A7C59",flag:"#C0533B",rest:"#A89883",white:"#FFFDF8",panel:"#2A2118",panelInk:"#FFFDF8",h1:"#149B96",h2:"#F5C53D",h3:"#0C6F6C",faixa:"#D2ECE8"}},
- linho:{n:"Linho",v:{paper:"#F2EFEA",deep:"#E6E1D9",grid:"#D5CFC4",ink:"#20242B",ink2:"#5C636E",
+ linho:{n:"Linho",v:{paper:"#F2EFEA",deep:"#E6E1D9",grid:"#D5CFC4",ink:"#20242B",ink2:"#3B424D",
    zone:"#D9A441",ring:"#3F7A63",flag:"#B8453E",rest:"#9A9A95",white:"#FFFFFF",panel:"#20242B",panelInk:"#FFFFFF",h1:"#0F9A9E",h2:"#F2C230",h3:"#0A6E72",faixa:"#CCE9EA"}},
- menta:{n:"Menta",v:{paper:"#EAF3EE",deep:"#D9E9E0",grid:"#BFD8CB",ink:"#142A22",ink2:"#446356",
+ menta:{n:"Menta",v:{paper:"#EAF3EE",deep:"#D9E9E0",grid:"#BFD8CB",ink:"#142A22",ink2:"#2A4537",
    zone:"#E6B33C",ring:"#2E7D5B",flag:"#C2503F",rest:"#8FA79B",white:"#FBFEFC",panel:"#142A22",panelInk:"#FBFEFC",h1:"#13968C",h2:"#EFC23A",h3:"#0B6B64",faixa:"#CDE9E2"}},
- lavanda:{n:"Lavanda",v:{paper:"#F0EDF7",deep:"#E2DCF0",grid:"#CEC6E4",ink:"#221C33",ink2:"#5A5177",
+ lavanda:{n:"Lavanda",v:{paper:"#F0EDF7",deep:"#E2DCF0",grid:"#CEC6E4",ink:"#221C33",ink2:"#3C3357",
    zone:"#D9A62E",ring:"#4A6E8A",flag:"#B8475F",rest:"#9A93B0",white:"#FDFCFF",panel:"#221C33",panelInk:"#FDFCFF",h1:"#2A8FA8",h2:"#F0C04A",h3:"#1A6A7E",faixa:"#D2E8EF"}},
- noite:{n:"Noite",v:{paper:"#171A21",deep:"#20242E",grid:"#343B49",ink:"#EDEFF3",ink2:"#9BA5B5",
+ noite:{n:"Noite",v:{paper:"#171A21",deep:"#20242E",grid:"#343B49",ink:"#EDEFF3",ink2:"#BCC5D2",
    zone:"#E8B83E",ring:"#4FA37A",flag:"#E06A5C",rest:"#6B7585",white:"#22262F",panel:"#2C3442",panelInk:"#EDEFF3",h1:"#0E7B78",h2:"#E8B83E",h3:"#0A5956",faixa:"#123033"}}
 };
 var tema=ler("tema","areia");if(!TEMAS[tema])tema="areia";
@@ -595,6 +613,13 @@ function rascunhoFoto(){var t=document.getElementById("bTit"),n=document.getElem
   return {foto:{id:base.id,titulo:t?t.value:(base.titulo||""),nota:n?n.value:(base.nota||""),
     data:base.data,url:base.url,tags:base.tags,tag:base.tag,vars:base.vars},
     etq:(ctx.etq||[]).slice(),vars:vv,pendente:ctx.pendente}}
+function lerMetricasDaFolha(){var ins=document.querySelectorAll("[data-metnome]"),out=[],i;
+  for(i=0;i<ins.length;i++){var k=ins[i].getAttribute("data-metnome"),v=ins[i].value.trim();
+    out.push([k,v||metNome(k)])}
+  if(!out.length)return metLista();
+  var temO=false;for(i=0;i<out.length;i++)if(out[i][0]==="outro")temO=true;
+  if(!temO)out.push(["outro","Outro"]);
+  return out}
 function ctxBase(){return {fit:(ctx.fit||[]).slice(),etq:(ctx.etq||[]).slice(),
   estrelas:ctx.estrelas||0,vid:(ctx.vid!=null?ctx.vid:((document.getElementById("fV")||{}).value))}}
 function voltaSlot(over){var o=ctxBase();
@@ -800,7 +825,7 @@ function barra(nome,feito,alvo,auto,tag,acts){
     '<span class="mono tiny">'+feito+'/'+alvo+' entradas</span></div>'+
     '<div class="bar'+(pct>=100?" full":"")+'"><i style="width:'+pct+'%"></i></div>'+
     '<div style="display:flex;align-items:center;gap:8px;margin-top:6px">'+
-    (auto?'<span class="mono tiny">conta sozinha · '+esc(METRICAS[tag]||"")+'</span>':acts.mais)+
+    (auto?'<span class="mono tiny">conta sozinha · '+esc(metNome(tag))+'</span>':acts.mais)+
     acts.del+'</div></div>'}
 
 function renderMain(){var m=document.getElementById("main");pendentesFoto=[];
@@ -893,7 +918,8 @@ function viewDia(){var d=dia(sel),ev=eventoEm(sel),p=proxima();
    '<div class="disp" style="font-size:22px;line-height:1">'+feitos+' de '+(cheios||3)+'</div>'+
    '<div class="tiny mono">entradas concluídas</div></div></div>';
 
-  h+='<p class="tiny mono">Entradas de treino</p>';
+  h+='<div class="rotx" style="margin:14px 0 6px"><p class="tiny mono">Entradas de treino</p>'+
+    '<button class="lupa" data-sheet="busca" aria-label="Buscar nos treinos">\u2315</button></div>';
   var n=Math.max(3,d.slots.length);
   for(var i=0;i<n;i++){var s=d.slots[i],extra=i>=3;
     if(!s){h+='<button class="empty" data-slot="'+i+'"><span style="color:var(--grid)">'+(i+1)+'</span>Escolher exercício</button>';continue}
@@ -1437,19 +1463,21 @@ function abrir(modo,extra){ctx=extra||{};ctx.modo=modo;
     cao:ctx.cao?"Editar cão":"Novo cão",foto:ctx.foto?"Editar foto":"Guardar foto",
     escolhe:"Escolher das Pistas",sincronia:"Sincronia",
     objetivos:"Objetivos",synex:"Exercício do Synergy",synpick:"Escolher do Synergy",topico:ctx.top?"Editar tópico":"Novo tópico",etapa:ctx.et?"Editar etapa":"Nova etapa",
-    passos:"Etapas da progressão"}[modo];
+    passos:"Etapas da progressão",fitex:"Exercício de fitness",fitpick:"Escolher do Fitness",
+    mover:"Mover a entrada",moverdia:"Mover o dia",porEtq:"Etiqueta",
+    metricas:"Métricas",busca:"Buscar nos treinos"}[modo];
   var h='<div class="sheethead"><div class="disp" style="font-size:22px">'+t+'</div><button class="disp" id="fecha" style="font-size:24px;color:var(--ink2)">×</button></div>';
   if(modo==="slot"){var s=ctx.sl||{t:"",tag:"outro",d:"",done:false};
     if(ctx.etq==null)ctx.etq=(s.etq||[]).slice();
     if(ctx.estrelas==null)ctx.estrelas=s.estrelas||0;
-    h+='<label class="f" style="margin-bottom:4px"><span class="tiny mono">Buscar nos meus treinos</span>'+
-      '<input type="text" id="buscaEx" value="'+esc(ctx.q||"")+'" placeholder="passarela, slalom, Jorge Urbano…"></label>'+
-      '<div id="resBusca" style="max-height:230px;overflow:auto;margin-bottom:12px">'+resBuscaHTML(ctx.q||"")+'</div>';
-    h+='<p class="tiny mono">Exercícios</p><div style="margin-bottom:10px">';
-    for(var i=0;i<ATALHOS.length;i++)h+='<button class="chip'+(s.t===ATALHOS[i][0]?" on":"")+'" data-atalho="'+i+'">'+ATALHOS[i][0]+'</button>';
-    h+='</div><label class="f"><span class="tiny mono">Ou escreva</span><input type="text" id="fT" value="'+esc(s.t)+'" placeholder="Nome do exercício"></label>'+
-      '<label class="f"><span class="tiny mono">Métrica (entra nas metas)</span><select id="fTag">';
-    for(var k in METRICAS)h+='<option value="'+k+'"'+(s.tag===k?" selected":"")+'>'+METRICAS[k]+'</option>';
+    h+='<label class="f"><span class="tiny mono">Exercício</span><input type="text" id="fT" value="'+esc(s.t)+'" placeholder="Nome do exercício"></label>'+
+      '<div class="rotx" style="margin:10px 0 0"><p class="tiny mono">Métrica (entra nas metas)</p>'+
+      '<button class="micb" id="editMet" style="margin-left:auto">editar lista</button></div>'+
+      '<select id="fTag" style="width:100%;box-sizing:border-box;margin-bottom:2px">';
+    var MLX=metLista();
+    for(var q=0;q<MLX.length;q++)h+='<option value="'+MLX[q][0]+'"'+(s.tag===MLX[q][0]?" selected":"")+'>'+esc(MLX[q][1])+'</option>';
+    if(s.tag&&!/^(?:$)/.test(s.tag)){var temT=false;for(var q=0;q<MLX.length;q++)if(MLX[q][0]===s.tag)temT=true;
+      if(!temT)h+='<option value="'+esc(s.tag)+'" selected>'+esc(metNome(s.tag))+'</option>'}
     h+='</select></label>'+
       '<div class="rotx" style="margin-top:10px"><p class="tiny mono">Critério e observações</p>'+micBtn("fD")+'</div>'+
       '<textarea id="fD" rows="3" placeholder="Distância, lado, o que conta como acerto. Ou toque em ditar e fale.">'+esc(s.d)+'</textarea>';
@@ -1683,6 +1711,31 @@ function abrir(modo,extra){ctx=extra||{};ctx.modo=modo;
       '<label class="f"><span class="tiny mono">Chave do plano</span><input type="text" id="cfC" value="'+esc(cf.chave)+'" placeholder="link-dexter-2026-xK9m"></label>'+
       '<button class="btn solid" id="okCfg" style="margin-top:14px">Salvar e recarregar</button>'+
       (CFG?'<button class="btn" id="limpaCfg" style="border:none;color:var(--flag)">Desligar a sincronia neste aparelho</button>':"")}
+  else if(modo==="evento"){var ve=ctx.ev||{nome:"",data:"",dataFim:""};
+    h+='<label class="f"><span class="tiny mono">Nome da prova</span>'+
+      '<input type="text" id="fN" value="'+esc(ve.nome)+'" placeholder="Ex: Open do Dog Paulista"></label>'+
+      '<div style="display:flex;gap:8px">'+
+      '<label class="f" style="flex:1"><span class="tiny mono">Primeiro dia</span>'+
+      '<input type="date" id="fData" value="'+esc(ve.data)+'" style="width:100%;box-sizing:border-box"></label>'+
+      '<label class="f" style="flex:1"><span class="tiny mono">\u00daltimo dia</span>'+
+      '<input type="date" id="fDataFim" value="'+esc(ve.dataFim||"")+'" style="width:100%;box-sizing:border-box"></label></div>'+
+      '<p class="tiny" style="color:var(--ink2);margin:-4px 0 0">Prova de um dia s\u00f3: deixe o \u00faltimo dia em branco.</p>'+
+      '<button class="btn solid" id="okEvento" style="margin-top:14px">Salvar prova</button>'+
+      (ctx.ev?'<button class="btn line" id="delEvento" style="border-style:solid;border-color:var(--flag);color:var(--flag)">Apagar esta prova</button>':"")}
+  else if(modo==="metricas"){var ML=metLista();
+    h+='<p style="font-size:13px;color:var(--ink2);margin:0 0 10px">As m\u00e9tricas servem para contar entradas nas metas da semana e do ciclo. Renomeie, acrescente ou tire o que n\u00e3o usa.</p>';
+    for(var q=0;q<ML.length;q++){var emu=metEmUso(ML[q][0]);
+      h+='<div class="row" style="border-color:var(--grid)">'+
+        '<span class="rowmain" style="padding:6px 10px">'+
+        '<input type="text" data-metnome="'+esc(ML[q][0])+'" value="'+esc(ML[q][1])+'" style="margin:0;border:0;padding:4px 0;font-size:14.5px;background:transparent">'+
+        (emu?'<span class="rowd">em '+emu+' entrada'+(emu>1?"s":"")+'</span>':'<span class="rowd">sem uso</span>')+
+        '</span>'+(ML[q][0]==="outro"?"":'<button class="del" data-metdel="'+esc(ML[q][0])+'">\u00d7</button>')+'</div>'}
+    h+='<div class="flexrow" style="margin-top:10px"><input type="text" id="metNova" placeholder="Ex: Soft turns" style="flex:1;margin:0">'+
+      '<button class="btn line" id="addMet" style="flex:0 0 92px;margin:0;border-style:solid">+ m\u00e9trica</button></div>'+
+      '<button class="btn solid" id="okMet" style="margin-top:14px">Salvar lista</button>'}
+  else if(modo==="busca"){
+    h+='<input type="text" id="bqG" value="'+esc(ctx.q||"")+'" placeholder="slalom, soft turns, passarela\u2026" style="margin-bottom:10px">'+
+      '<div id="resG">'+resBuscaHTML(ctx.q||"")+'</div>'}
   else if(modo==="cao"){
     h+='<label class="f"><span class="tiny mono">Nome do cão</span><input type="text" id="cNome" value="'+esc(ctx.cao?ctx.cao.nome:"")+'" placeholder="Ex: Dexter"></label>'+
       '<button class="btn solid" id="okCao" style="margin-top:14px">Salvar</button>'}
@@ -1701,7 +1754,8 @@ function abrir(modo,extra){ctx=extra||{};ctx.modo=modo;
   else if(modo==="metaSemana"||modo==="metaEvento"){
     h+='<label class="f"><span class="tiny mono">Meta</span><input type="text" id="fMN" placeholder="Ex: 12 entradas de slalom"></label>'+
       '<label class="f"><span class="tiny mono">Como contar</span><select id="fMT"><option value="livre">Eu conto na mão</option>';
-    for(var k in METRICAS)if(k!=="outro")h+='<option value="'+k+'">Contar entradas — '+METRICAS[k]+'</option>';
+    var MLM=metLista();
+    for(var q=0;q<MLM.length;q++)if(MLM[q][0]!=="outro")h+='<option value="'+MLM[q][0]+'">Contar entradas — '+esc(MLM[q][1])+'</option>';
     h+='</select></label><label class="f"><span class="tiny mono">Quantas entradas</span><input type="number" id="fMA" inputmode="numeric" placeholder="12"></label>'+
       '<button class="btn solid" id="okMeta" style="margin-top:14px">Criar meta</button>'}
   else if(modo==="copiar"){h+='<p style="font-size:13px;color:var(--ink2)">Escolha os dias que recebem as mesmas entradas. O que estiver lá é substituído.</p><div class="grid4">';
@@ -1768,25 +1822,35 @@ document.addEventListener("click",function(e){
   if(ds.delmetae){var p=ds.delmetae.split("|");
     S.metasEvento[p[0]]=(S.metasEvento[p[0]]||[]).filter(function(m){return m.id!==p[1]});salvar();renderMain();return}
 
-  if(ds.atalho){var a=ATALHOS[+ds.atalho];document.getElementById("fT").value=a[0];document.getElementById("fTag").value=a[1];
-    var cs=boxEl.querySelectorAll("[data-atalho]");for(var i=0;i<cs.length;i++)cs[i].className="chip";el.className="chip on";return}
-
   if(ds.mic){ditar(ds.mic,el);return}
+
+  if(id==="editMet"){abrir("metricas",{});return}
+  if(ds.metdel){var usos=metEmUso(ds.metdel);
+    if(usos&&!confirm("Esta m\u00e9trica est\u00e1 em "+usos+" entrada(s). As entradas continuam como est\u00e3o, s\u00f3 some da lista. Tirar?"))return;
+    var LD=lerMetricasDaFolha().filter(function(x){return x[0]!==ds.metdel});
+    metSalvar(LD);abrir("metricas",{});return}
+  if(id==="addMet"){var mi=document.getElementById("metNova");if(!mi)return;
+    var nm=mi.value.trim();if(!nm)return;
+    var LA=lerMetricasDaFolha(),ch=metChave(nm),jaT=false,z;
+    for(z=0;z<LA.length;z++)if(LA[z][0]===ch)jaT=true;
+    if(jaT){aviso("J\u00e1 existe uma parecida");return}
+    LA.splice(LA.length-1,0,[ch,nm]);metSalvar(LA);abrir("metricas",{});return}
+  if(id==="okMet"){metSalvar(lerMetricasDaFolha());fechar();render();aviso("Lista salva");return}
+
+  if(ds.usaqui!=null&&ds.usaqui!==""){var ux=RESB[+ds.usaqui];if(!ux)return;
+    var du=dia(sel),su=du.slots.slice(),pu=-1;
+    while(su.length<3)su.push(null);
+    for(var i=0;i<su.length;i++)if(!su[i]){pu=i;break}
+    if(pu<0){pu=su.length;su.push(null)}
+    su[pu]={t:ux.t,tag:ux.tag,d:ux.d,done:false,fotos:[],passos:ux.passos.slice(),
+      syn:ux.syn.slice(),fit:ux.fit.slice(),etq:ux.etq.slice(),estrelas:0,video:ux.video||""};
+    setDia(sel,{slots:su});fechar();aba="dia";render();aviso("Repetido em "+rot(sel));return}
 
   if(ds.estrela!=null&&ds.estrela!==""){ctx.estrelas=+ds.estrela;
     var ed=boxEl.querySelector(".estr.ed");
     if(ed){var bb=ed.querySelectorAll("button");
       for(var i=0;i<bb.length;i++)bb[i].className=(i+1)<=ctx.estrelas?"on":""}
     return}
-
-  if(ds.reuse!=null&&ds.reuse!==""){var rx=RESB[+ds.reuse];if(!rx)return;
-    abrir("slot",{n:ctx.n,q:ctx.q,
-      sl:{t:rx.t,tag:rx.tag,d:rx.d,done:ctx.sl?ctx.sl.done:false,video:rx.video,
-        etq:rx.etq.slice(),estrelas:0,fotos:(ctx.fotos||[]).slice(),
-        passos:rx.passos.slice(),syn:rx.syn.slice(),fit:rx.fit.slice()},
-      fotos:(ctx.fotos||[]).slice(),passos:rx.passos.slice(),syn:rx.syn.slice(),
-      fit:rx.fit.slice(),etq:rx.etq.slice(),estrelas:0});
-    aviso("Treino copiado. Ajuste o que quiser e salve.");return}
 
   if(ds.etqx!=null&&ds.etqx!==""){ctx.etq.splice(+ds.etqx,1);
     abrir("slot",Object.assign({},ctx,{sl:rascunhoSlot()}));return}
@@ -2158,11 +2222,11 @@ document.addEventListener("input",function(e){
   if(e.target.id==="sqB"){ctx.q=e.target.value;var cur0=e.target.selectionStart;
     abrir("synpick",ctx);var nv0=document.getElementById("sqB");
     if(nv0){nv0.focus();try{nv0.setSelectionRange(cur0,cur0)}catch(x){}}return}
+  if(e.target.id==="bqG"){ctx.q=e.target.value;
+    var rg=document.getElementById("resG");if(rg)rg.innerHTML=resBuscaHTML(ctx.q);return}
   if(e.target.id==="fqB"){ctx.q=e.target.value;var cf0=e.target.selectionStart;
     abrir("fitpick",ctx);var nf0=document.getElementById("fqB");
     if(nf0){nf0.focus();try{nf0.setSelectionRange(cf0,cf0)}catch(x){}}return}
-  if(e.target.id==="buscaEx"){ctx.q=e.target.value;
-    var rb=document.getElementById("resBusca");if(rb)rb.innerHTML=resBuscaHTML(ctx.q);return}
   if(e.target.id==="buscaBib"){buscaBib=e.target.value;
     var cur=e.target.selectionStart;renderMain();
     var nv=document.getElementById("buscaBib");
